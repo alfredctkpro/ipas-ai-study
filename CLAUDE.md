@@ -57,6 +57,14 @@
 - 「iPAS◆AI應用規劃師◆初級」專區 32 份試卷（含官方樣題 114/09 各科 35 題）
 - 官方 370 題做完才用；流程：使用者手動操作 → 匯出錯題 → Claude 分析
 
+### Things 3（讀書計畫的執行端）
+- MCP `things`（`uvx things-mcp`）定義於 `.mcp.json`；**project-scoped，須在本專案目錄開 session 才載入**（沿用 `~/thinkr` 同一套）
+- 前置：Things → Settings → General → 勾選「Enable Things URLs」（寫入必需）
+- Things 專案：` iPAS AI 應用規劃師`（**開頭有一個空白字元**），UUID `MbSyZ4u7Ak4RkhjYujLaNe`
+- 結構：Heading = W0 / W1 / W2 / W3 / 考前衝刺週；To-Do 對應 `study/plan.md` 各週任務
+- 寫入用 `mcp__things__add_todo`（帶 `list_id`＝專案 UUID、`heading`＝週次）；更新用 `mcp__things__update_todo`
+- **plan.md 是計畫真實來源**；Things 是執行清單。改計畫先改 plan.md，再同步到 Things
+
 ## 檔案結構
 
 ```
