@@ -43,6 +43,15 @@ L121 No Code/Low Code / L122 生成式AI應用與工具（Prompt/RAG/幻覺對�
 
 ## 錯題記錄（最新在上）
 
+## E007 | 2026-07-16 | s1-q-1 第9題 | L111 AI 治理與法規（時事）
+**題**：2025/9《人工智慧基本法》草案的「創新實驗環境」制度主要參考歐盟何種制度？
+**選項**：(A) Data Protection Impact Assessment (B) Regulatory Sandbox (C) AI Trust Label (D) AI Ethics Review Board
+**我選**：B（排除法猜）| **正解**：B ✅
+**核心**：「創新實驗環境/放寬法規試辦」＝監理沙盒 Regulatory Sandbox（sandbox=隔離安全實驗區）。台灣 2018《金融科技創新實驗條例》即金融監理沙盒，AI 基本法引進同精神、參考歐盟 AI Act
+**其他名詞**：DPIA=個資風險評估(GDPR)；AI Trust Label=信任標章；AI Ethics Review Board=倫理審查會
+**信心**：低 | **再考機率**：高（L111 治理純記憶題、投報率高）
+**重做紀錄**：[ ] R1 隔日 [ ] R2 第 3 日 [ ] R3 第 7 日（連 2 次對才算過關）
+
 ## E006 | 2026-07-16 | s1-q-1 第8題 | L114 關鍵字→技術家族辨識
 **題**：為提升生成式 AI 回應的語境一致性，常結合哪類模型技術？
 **選項**：(A) 決策樹分類器 (B) 條件語言模型 (C) 強化學習 Q-learning (D) 基因演算法
