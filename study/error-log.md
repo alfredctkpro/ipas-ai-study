@@ -45,6 +45,17 @@ L121 No Code/Low Code / L122 生成式AI應用與工具（Prompt/RAG/幻覺對�
 
 ## 錯題記錄（最新在上）
 
+## E041（低信心答對）| 2026-07-20 | s2-q-1 第7題 | L122 MCP 三角色順序（★科二熱門新名詞）
+**題**：透過MCP讓AI查GitHub生成摘要，MCP運作流程正確順序？
+**選項**：(A) Server→Host→Client (B) Client→Host→Server (C) AI Host→MCP Client→MCP Server→查詢→回傳 (D) Host→Server→Client
+**我選**：C ✅（靠「Host先發起→Client→Server」邏輯推，名詞冷門）
+**★MCP 三角色（餐廳比喻）**：AI Host=客人(發起需求主體) / MCP Client=服務生(傳話中間人) / MCP Server=廚房(執行拿資料)
+**正確順序 H→C→S**：AI Host發起→MCP Client傳話→MCP Server執行→查資料→回傳Host。像客人→服務生→廚房
+**MCP定義**：Model Context Protocol=讓AI連接外部工具/資料的標準協定(接GitHub、資料庫、檔案)
+**選項辨析**：(A)Server先錯 (B)Client先錯(發起是Host) (D)Server/Client順序顛倒
+**信心**：低（名詞冷門但邏輯對）| **再考機率**：高（MCP近年超熱）
+**重做紀錄**：[ ] R1 隔日 [ ] R2 第 3 日 [ ] R3 第 7 日
+
 ## E040 | 2026-07-20 | s2-q-1 第5題 | L122 上下文視窗 Context Window（超長=長度問題 vs 內容污染）★真錯
 **題**：超長上下文任務中用APE，可能面臨的最大限制？
 **選項**：(A) 迭代優化難因應上下文不斷變動 (B) 模型記憶容量有限無法完整保留長篇資訊 (C) 提示難分解無法支援複雜任務拆解 (D) 回饋僅針對局部片段難全面評估
