@@ -45,6 +45,17 @@ L121 No Code/Low Code / L122 生成式AI應用與工具（Prompt/RAG/幻覺對�
 
 ## 錯題記錄（最新在上）
 
+## E042（低信心答對）| 2026-07-20 | s2-q-1 第8題 | L122 A2A Agent-to-Agent（Client/Remote 語意反射）
+**題**：A2A架構中，Client Agent 與 Remote Agent 互動流程何者最符合？
+**選項**：(A) Remote主動分派給Client (B) 人工事先設定先後順序 (C) Client發起任務、Remote執行回傳 (D) 兩者同時處理同步結果
+**我選**：C ✅（純靠Client=發起/Remote=執行字面語意推，不懂A2A）
+**✨通用武器**：看到Client/Remote、Client/Server → Client發起、Remote/Server執行（字面就能推）
+**補概念 A2A**：Agent-to-Agent=多個AI代理人互相溝通分工合作的架構。Client Agent發起→Remote Agent執行回傳
+**A2A vs MCP**：MCP=AI連「工具/資料」的協定；A2A=AI連「其他AI」的協定。都是2024-25熱門新標準，科二可能一起考
+**選項辨析**：(A)角色顛倒 (B)A2A是agent自動協作非人工排序 (D)是先後流程非同時
+**信心**：低（不懂A2A但語意對）| **再考機率**：中高
+**重做紀錄**：[ ] R1 隔日 [ ] R2 第 3 日 [ ] R3 第 7 日
+
 ## E041（低信心答對）| 2026-07-20 | s2-q-1 第7題 | L122 MCP 三角色順序（★科二熱門新名詞）
 **題**：透過MCP讓AI查GitHub生成摘要，MCP運作流程正確順序？
 **選項**：(A) Server→Host→Client (B) Client→Host→Server (C) AI Host→MCP Client→MCP Server→查詢→回傳 (D) Host→Server→Client
