@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>視覺化學習總覽｜iPAS AI應用規劃師初級</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --paper: #efece4;
+    --paper-raised: #f7f5ee;
+    --ink: #1c2b33;
+    --ink-soft: #4a5a61;
+    --accent: #2b5d74;
+    --accent-soft: #e4ecee;
+    --warn: #b8622c;
+    --warn-soft: #f3e3d5;
+    --good: #4b7a52;
+    --good-soft: #e3ebe1;
+    --line: #cdc6b4;
+    --line-strong: #a89f89;
+    --shadow: 0 1px 2px rgba(28,43,51,0.06), 0 4px 16px rgba(28,43,51,0.05);
+  }
+  :root[data-theme="dark"] {
+    --paper: #171e22;
+    --paper-raised: #1f282d;
+    --ink: #e6e2d6;
+    --ink-soft: #a3aeae;
+    --accent: #7fb6cc;
+    --accent-soft: #223138;
+    --warn: #e39a67;
+    --warn-soft: #34281f;
+    --good: #8fbf95;
+    --good-soft: #223227;
+    --line: #38423f;
+    --line-strong: #4d5852;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.25);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #171e22;
+      --paper-raised: #1f282d;
+      --ink: #e6e2d6;
+      --ink-soft: #a3aeae;
+      --accent: #7fb6cc;
+      --accent-soft: #223138;
+      --warn: #e39a67;
+      --warn-soft: #34281f;
+      --good: #8fbf95;
+      --good-soft: #223227;
+      --line: #38423f;
+      --line-strong: #4d5852;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.25);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: Georgia, "Iowan Old Style", "Noto Serif TC", "PingFang TC", serif;
+    font-size: 17px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: var(--paper-raised); }
+
+  .wrap { max-width: 820px; margin: 0 auto; padding: 56px 24px 100px; }
+
+  .masthead { margin-bottom: 40px; padding-bottom: 24px; border-bottom: 2px solid var(--ink); }
+  .kicker {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 10px;
+  }
+  h1 {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: clamp(28px, 5vw, 36px); font-weight: 700; line-height: 1.25;
+    margin: 0 0 10px; text-wrap: balance; letter-spacing: -0.01em;
+  }
+  .sub {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 15px; color: var(--ink-soft);
+  }
+
+  .progress-bar {
+    margin: 28px 0 8px;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    height: 8px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+  }
+  .progress-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px;
+    color: var(--ink-soft);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .week-group { margin-top: 44px; }
+  .week-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--ink-soft);
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 14px;
+  }
+  .week-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .topic-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .topic-card {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 18px;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    text-decoration: none;
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+  .topic-card.ready:hover { transform: translateX(3px); border-color: var(--accent); }
+  .topic-card.pending {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .topic-code {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 3px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+  .topic-card.pending .topic-code {
+    color: var(--ink-soft);
+    background: transparent;
+    border: 1px dashed var(--line-strong);
+  }
+
+  .topic-body { flex: 1; min-width: 0; }
+  .topic-title {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 16.5px;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+  .topic-meta {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+  }
+
+  .status-pill {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .status-done { background: var(--good-soft); color: var(--good); }
+  .status-pending { background: transparent; color: var(--ink-soft); border: 1px solid var(--line-strong); }
+
+  footer {
+    margin-top: 56px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px;
+    color: var(--ink-soft);
+    text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div class="kicker">iPAS AI應用規劃師初級 · 2026-08-15</div>
+    <h1>視覺化三階段學習總覽</h1>
+    <div class="sub">每個主題都走「讀 → 懂（即測）→ 解釋」三階段。點進去的是已完成的視覺化頁，灰階的是還沒做。</div>
+  </div>
+
+  <div class="progress-bar"><div class="progress-fill" style="width: 6%;"></div></div>
+  <div class="progress-label"><span>已完成 1 個主題</span><span>共規劃 16 個（依 plan.md W1–W3）</span></div>
+
+  <div class="week-group">
+    <div class="week-label">W1 · 科一 L112 資料處理與評估指標</div>
+    <div class="topic-list">
+      <a class="topic-card ready" href="./l112-feature-engineering.html">
+        <span class="topic-code">L112</span>
+        <div class="topic-body">
+          <div class="topic-title">敘述統計、前處理與特徵工程四法</div>
+          <div class="topic-meta">偏態→中位數・極端值處理・One-hot/序數/布林/標準化　·　E028 E030 E036</div>
+        </div>
+        <span class="status-pill status-done">已完成</span>
+      </a>
+      <div class="topic-card pending">
+        <span class="topic-code">L112</span>
+        <div class="topic-body">
+          <div class="topic-title">評估指標① 混淆矩陣 + Precision/Recall</div>
+          <div class="topic-meta">重盲區　·　E031</div>
+        </div>
+        <span class="status-pill status-pending">待做</span>
+      </div>
+      <div class="topic-card pending">
+        <span class="topic-code">L112</span>
+        <div class="topic-body">
+          <div class="topic-title">評估指標② ROC/AUC + 綜合即測</div>
+          <div class="topic-meta">收尾 L112 全章</div>
+        </div>
+        <span class="status-pill status-pending">待做</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="week-group">
+    <div class="week-label">W2 · 科一 L111 / L113 / L114</div>
+    <div class="topic-list">
+      <div class="topic-card pending">
+        <span class="topic-code">L111</span>
+        <div class="topic-body">
+          <div class="topic-title">AI 概念／治理／法規／監理沙盒</div>
+          <div class="topic-meta">分類・歷史・倫理・風險分級</div>
+        </div>
+        <span class="status-pill status-pending">待做</span>
+      </div>
+      <div class="topic-card pending">
+        <span class="topic-code">L113</span>
+        <div class="topic-body">
+          <div class="topic-title">監督／非監督／強化學習 + 任務辨識對照表</div>
+          <div class="topic-meta">盲區　·　E009 E010 E016</div>
+        </div>
+        <span class="status-pill status-pending">待做</span>
+      </div>
+      <div class="topic-card pending">
+        <span class="topic-code">L113/114</span>
+        <div class="topic-body">
+          <div class="topic-title">過擬合／正則化 + 深度學習／生成式 vs 鑑別式</div>
+          <div class="topic-meta">交叉驗證・模型基礎差異</div>
+        </div>
+        <span class="status-pill status-pending">待做</span>
+      </div>
+      <div class="topic-card pending">
+        <span class="topic-code">L114</span>
+        <div class="topic-body">
+          <div class="topic-title">XAI(LIME) / LLM / Transformer / RAG / 災難性遺忘</div>
+          <div class="topic-meta">E023–E026　·　自注意力 n² 瓶頸・模型壓縮三法</div>
+        </div>
+        <span class="status-pill status-pending">待做</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="week-group">
+    <div class="week-label">W3 · 科二 L121 / L122 / L123</div>
+    <div class="topic-list">
+      <div class="topic-card pending">
+        <span class="topic-code">L121/122</span>
+        <div class="topic-body">
+          <div class="topic-title">No/Low Code + Prompt 設計原則 / 工具生態</div>
+          <div class="topic-meta">L121 內容少速讀</div>
+        </div>
+        <span class="status-pill status-pending">待做</span>
+      </div>
+      <div class="topic-card pending">
+        <span class="topic-code">L122</span>
+        <div class="topic-body">
+          <div class="topic-title">RAG／幻覺對策（科二頭號重點）</div>
+          <div class="topic-meta">E033　·　檢索→增強→生成・向量資料庫／Embedding</div>
+        </div>
+        <span class="status-pill status-pending">待做</span>
+      </div>
+      <div class="topic-card pending">
+        <span class="topic-code">L123</span>
+        <div class="topic-body">
+          <div class="topic-title">風險管理</div>
+          <div class="topic-meta">規劃類題「怎麼做才對」判斷</div>
+        </div>
+        <span class="status-pill status-pending">待做</span>
+      </div>
+      <div class="topic-card pending">
+        <span class="topic-code">L123</span>
+        <div class="topic-body">
+          <div class="topic-title">導入評估／導入規劃</div>
+          <div class="topic-meta">科二情境判斷題主場：最符合／最不符合／何者有誤</div>
+        </div>
+        <span class="status-pill status-pending">待做</span>
+      </div>
+    </div>
+  </div>
+
+  <footer>iPAS AI應用規劃師初級 · study/visual/ · 依 <code style="font-family:'SF Mono',Menlo,monospace;">plan.md</code> W1–W3 進度持續新增</footer>
+
+</div>
+</body>
+</html>
