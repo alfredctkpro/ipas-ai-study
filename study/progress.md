@@ -8,11 +8,14 @@
 
 ## 最後更新
 
-- **時間**：2026-07-21（週二）
-- **session 結尾原因**：🎉 **S2 摸底考完成 50/50**！
-- **下次恢復點**：W0 已完成兩科摸底，下一步依 plan.md 進入正式進度（W1 開始 or 視覺化三階段學習法）。建議先看 plan.md 對照本週任務
-- **新增檔案**：[`oldproblem.md`](oldproblem.md) — 答題老毛病專項（P1–P6，跟知識錯題分開，考前重看）
-- **待辦（下次可做）**：① 建 `study/visual/` 目錄骨架 + index.html ② 視需要同步新計畫到 Things
+- **時間**：2026-07-22（週三）
+- **session 結尾原因**：W1 視覺化三階段學習法正式啟動——完成 L112 敘述統計/前處理/特徵工程四法第一份視覺化頁
+- **下次恢復點**：讀 `study/visual/l112-feature-engineering.html`（讀→懂→解釋三階段），完成後回 Things 打勾「L112 敘述統計/前處理 + 特徵工程四法」；接著是 W1 下一個任務「L112 評估指標① 混淆矩陣 + Precision/Recall」（7/23）
+- **新增檔案**：
+  - [`oldproblem.md`](oldproblem.md) — 答題老毛病專項（P1–P6，跟知識錯題分開，考前重看）
+  - `study/visual/index.html` — 視覺化學習總覽頁（列出 W1–W3 全部主題，已完成/待做狀態）
+  - `study/visual/l112-feature-engineering.html` — 第一份視覺化頁（讀/懂即測/解釋三階段，含 E028/E030/E036 錯題整合）
+- **待辦（下次可做）**：後續每個 W1–W3 主題視覺化頁做完，記得同步更新 `study/visual/index.html` 的狀態（pending → done）
 
 ---
 
