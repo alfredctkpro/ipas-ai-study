@@ -1,0 +1,755 @@
+<title>L112｜混淆矩陣與 Precision / Recall</title>
+<style>
+  :root {
+    --paper: #efece4;
+    --paper-raised: #f7f5ee;
+    --ink: #1c2b33;
+    --ink-soft: #4a5a61;
+    --accent: #2b5d74;
+    --accent-soft: #e4ecee;
+    --warn: #b8622c;
+    --warn-soft: #f3e3d5;
+    --good: #4b7a52;
+    --good-soft: #e3ebe1;
+    --line: #cdc6b4;
+    --line-strong: #a89f89;
+    --mono-bg: #22333c;
+    --mono-fg: #d8e4e6;
+    --shadow: 0 1px 2px rgba(28,43,51,0.06), 0 4px 16px rgba(28,43,51,0.05);
+    /* confusion-matrix semantic cells */
+    --tp: #4b7a52;      /* true positive  — good, caught it */
+    --tp-soft: #e3ebe1;
+    --fn: #b8622c;      /* false negative — missed it, the Recall killer */
+    --fn-soft: #f3e3d5;
+    --fp: #a06a35;      /* false positive — cried wolf, the Precision killer */
+    --fp-soft: #efe1cf;
+    --tn: #6b7b80;      /* true negative  — correctly ignored */
+    --tn-soft: #e4e8e8;
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #171e22;
+    --paper-raised: #1f282d;
+    --ink: #e6e2d6;
+    --ink-soft: #a3aeae;
+    --accent: #7fb6cc;
+    --accent-soft: #223138;
+    --warn: #e39a67;
+    --warn-soft: #34281f;
+    --good: #8fbf95;
+    --good-soft: #223227;
+    --line: #38423f;
+    --line-strong: #4d5852;
+    --mono-bg: #0e1518;
+    --mono-fg: #cfe3e6;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.25);
+    --tp: #8fbf95; --tp-soft: #223227;
+    --fn: #e39a67; --fn-soft: #34281f;
+    --fp: #d6a463; --fp-soft: #3a2f1e;
+    --tn: #8a9a9a; --tn-soft: #26302f;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #171e22;
+      --paper-raised: #1f282d;
+      --ink: #e6e2d6;
+      --ink-soft: #a3aeae;
+      --accent: #7fb6cc;
+      --accent-soft: #223138;
+      --warn: #e39a67;
+      --warn-soft: #34281f;
+      --good: #8fbf95;
+      --good-soft: #223227;
+      --line: #38423f;
+      --line-strong: #4d5852;
+      --mono-bg: #0e1518;
+      --mono-fg: #cfe3e6;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.25);
+      --tp: #8fbf95; --tp-soft: #223227;
+      --fn: #e39a67; --fn-soft: #34281f;
+      --fp: #d6a463; --fp-soft: #3a2f1e;
+      --tn: #8a9a9a; --tn-soft: #26302f;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: Georgia, "Iowan Old Style", "Noto Serif TC", "PingFang TC", serif;
+    font-size: 17px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: var(--paper-raised); }
+
+  .wrap { max-width: 780px; margin: 0 auto; padding: 56px 24px 120px; }
+
+  .back-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; font-weight: 600; color: var(--ink-soft);
+    text-decoration: none; margin-bottom: 20px;
+  }
+  .back-link:hover { color: var(--accent); }
+
+  .masthead { margin-bottom: 48px; padding-bottom: 28px; border-bottom: 2px solid var(--ink); }
+  .kicker {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 10px;
+  }
+  h1 {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: clamp(28px, 5vw, 38px); font-weight: 700; line-height: 1.25;
+    margin: 0 0 12px; text-wrap: balance; letter-spacing: -0.01em;
+  }
+  .sub {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 15px; color: var(--ink-soft);
+    display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
+  }
+  .sub b { color: var(--ink); font-weight: 600; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 3px;
+    background: var(--warn-soft); color: var(--warn);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+  }
+
+  .stage {
+    position: relative;
+    padding: 4px 0 8px 28px;
+    margin-bottom: 8px;
+    border-left: 3px solid var(--line-strong);
+  }
+  .stage.stage-read { border-left-color: var(--accent); }
+  .stage.stage-check { border-left-color: var(--warn); }
+  .stage.stage-explain { border-left-color: var(--good); }
+
+  .stage-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+    margin: 40px 0 4px; display: flex; align-items: baseline; gap: 9px;
+  }
+  .stage-read .stage-label { color: var(--accent); }
+  .stage-check .stage-label { color: var(--warn); }
+  .stage-explain .stage-label { color: var(--good); }
+  .stage-label .zh {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 20px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink);
+  }
+
+  h2.section-title {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 23px; font-weight: 700; margin: 30px 0 12px; text-wrap: balance;
+  }
+  h3.sub-title {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 18px; font-weight: 700; margin: 26px 0 10px; color: var(--ink);
+  }
+
+  p { margin: 0 0 14px; max-width: 66ch; }
+  .stage p, .stage ul, .stage .card, .stage figure { max-width: 66ch; }
+
+  strong.hl { color: var(--accent); font-weight: 700; }
+  strong.hl-warn { color: var(--warn); font-weight: 700; }
+  strong.hl-fn { color: var(--fn); font-weight: 700; }
+  strong.hl-fp { color: var(--fp); font-weight: 700; }
+
+  code, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+  .card {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 20px;
+    margin: 16px 0;
+    box-shadow: var(--shadow);
+  }
+  .card > *:last-child { margin-bottom: 0; }
+  .card-title {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-soft); margin-bottom: 10px;
+  }
+
+  /* ---------- Confusion matrix grid ---------- */
+  .cm-wrap { margin: 22px 0; }
+  .cm-grid {
+    display: grid;
+    grid-template-columns: 92px 1fr 1fr;
+    grid-template-rows: auto 1fr 1fr;
+    gap: 6px;
+    max-width: 460px;
+    margin: 0 auto;
+  }
+  .cm-axis-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase;
+    color: var(--ink-soft);
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    padding: 6px 4px;
+  }
+  .cm-corner { }
+  .cm-cell {
+    border-radius: 6px;
+    padding: 14px 10px;
+    text-align: center;
+    border: 1px solid var(--line);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+  }
+  .cm-cell .cm-name {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.03em;
+    margin-bottom: 4px;
+  }
+  .cm-cell .cm-full { font-size: 11px; opacity: 0.85; margin-bottom: 8px; }
+  .cm-cell .cm-count {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .cm-tp { background: var(--tp-soft); border-color: color-mix(in srgb, var(--tp) 40%, var(--line)); }
+  .cm-tp .cm-name, .cm-tp .cm-count { color: var(--tp); }
+  .cm-fn { background: var(--fn-soft); border-color: color-mix(in srgb, var(--fn) 40%, var(--line)); }
+  .cm-fn .cm-name, .cm-fn .cm-count { color: var(--fn); }
+  .cm-fp { background: var(--fp-soft); border-color: color-mix(in srgb, var(--fp) 40%, var(--line)); }
+  .cm-fp .cm-name, .cm-fp .cm-count { color: var(--fp); }
+  .cm-tn { background: var(--tn-soft); border-color: color-mix(in srgb, var(--tn) 40%, var(--line)); }
+  .cm-tn .cm-name, .cm-tn .cm-count { color: var(--tn); }
+
+  /* ---------- Case classifier (interactive) ---------- */
+  .classifier {
+    margin: 22px 0;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 22px;
+    box-shadow: var(--shadow);
+  }
+  .classifier-title {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-soft); margin-bottom: 14px;
+  }
+  .case-row {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .case-row:last-of-type { border-bottom: none; }
+  .case-desc {
+    flex: 1; min-width: 220px;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14.5px;
+  }
+  .case-truth {
+    font-size: 12px; font-weight: 700;
+    padding: 2px 8px; border-radius: 999px;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    white-space: nowrap;
+  }
+  .truth-pos { background: var(--accent-soft); color: var(--accent); }
+  .truth-neg { background: var(--tn-soft); color: var(--tn-fg, var(--ink-soft)); }
+  .case-buttons { display: flex; gap: 6px; }
+  .case-btn {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; font-weight: 600;
+    padding: 7px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 5px;
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .case-btn:hover { border-color: var(--accent); }
+  .case-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .case-btn.chosen-correct { background: var(--tp-soft); border-color: var(--tp); color: var(--tp); }
+  .case-btn.chosen-wrong { background: var(--fn-soft); border-color: var(--fn); color: var(--fn); }
+  .case-result {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; font-weight: 700;
+    min-width: 44px; text-align: center;
+  }
+
+  .classifier-summary {
+    margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line-strong);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14px; color: var(--ink-soft);
+    display: flex; flex-wrap: wrap; gap: 8px 20px;
+  }
+  .classifier-summary b { color: var(--ink); font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .classifier-reset {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; font-weight: 600;
+    color: var(--ink-soft);
+    background: none; border: 1px solid var(--line-strong); border-radius: 5px;
+    padding: 4px 10px; cursor: pointer; margin-top: 12px;
+  }
+  .classifier-reset:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ---------- Formula slab ---------- */
+  .formula-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0; }
+  @media (max-width: 560px) { .formula-pair { grid-template-columns: 1fr; } }
+  .formula-card {
+    border-radius: 8px; padding: 18px 20px;
+    border: 1px solid var(--line);
+  }
+  .formula-card.recall { background: var(--fn-soft); border-color: color-mix(in srgb, var(--fn) 35%, var(--line)); }
+  .formula-card.precision { background: var(--fp-soft); border-color: color-mix(in srgb, var(--fp) 35%, var(--line)); }
+  .formula-card h4 {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 17px; font-weight: 700; margin: 0 0 4px;
+  }
+  .formula-card.recall h4 { color: var(--fn); }
+  .formula-card.precision h4 { color: var(--fp); }
+  .formula-card .formula-en {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; color: var(--ink-soft); margin-bottom: 12px;
+  }
+  .formula-frac {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 15px;
+    text-align: center;
+    margin: 10px 0;
+  }
+  .formula-frac .num { padding-bottom: 4px; border-bottom: 1.5px solid var(--ink); display: inline-block; }
+  .formula-frac .denom { padding-top: 4px; display: block; }
+  .formula-card .asks {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13.5px;
+    margin-top: 10px;
+  }
+
+  /* ---------- Table ---------- */
+  .table-scroll { overflow-x: auto; margin: 16px 0; }
+  table {
+    border-collapse: collapse; width: 100%;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14.5px; min-width: 480px;
+  }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--ink-soft); border-bottom: 2px solid var(--line-strong);
+  }
+  td.mono, th.mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  tr:last-child td { border-bottom: none; }
+
+  /* ---------- Quiz ---------- */
+  .quiz {
+    background: var(--warn-soft);
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line));
+    border-radius: 6px; padding: 20px 22px; margin: 20px 0;
+  }
+  .quiz .q-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--warn); margin-bottom: 8px;
+  }
+  .quiz .q-text { font-weight: 600; margin-bottom: 14px; }
+  .quiz .opts { display: flex; flex-direction: column; gap: 8px; }
+  .opt {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 15px; text-align: left; padding: 10px 14px;
+    border: 1px solid var(--line-strong); border-radius: 5px;
+    background: var(--paper-raised); color: var(--ink);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+  .opt:hover { border-color: var(--accent); transform: translateX(2px); }
+  .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .opt.correct { background: var(--good-soft); border-color: var(--good); color: var(--ink); font-weight: 600; }
+  .opt.wrong { background: color-mix(in srgb, var(--warn) 14%, var(--paper-raised)); border-color: var(--warn); }
+  .opt[disabled] { cursor: default; }
+  .opt:not(.correct):not(.wrong):disabled { opacity: 0.55; }
+
+  .reveal { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-strong); font-size: 15px; }
+  .reveal.show { display: block; }
+  .reveal b { color: var(--good); }
+
+  .explain-block {
+    background: var(--good-soft);
+    border-left: 3px solid var(--good);
+    border-radius: 0 6px 6px 0;
+    padding: 16px 20px; margin: 16px 0;
+  }
+  .explain-block .prompt {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--good); margin-bottom: 8px;
+  }
+
+  .mnemonic {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    background: var(--mono-bg); color: var(--mono-fg);
+    padding: 14px 18px; border-radius: 6px; font-size: 14px; line-height: 1.8;
+    margin: 16px 0; white-space: pre-wrap;
+  }
+
+  ul.clean { margin: 0 0 14px; padding-left: 22px; }
+  ul.clean li { margin-bottom: 6px; }
+
+  .divider { border: none; border-top: 1px solid var(--line); margin: 48px 0; }
+
+  .error-link {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; color: var(--ink-soft); background: var(--accent-soft);
+    padding: 2px 8px; border-radius: 999px; font-weight: 600;
+  }
+
+  footer {
+    margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; color: var(--ink-soft); text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+
+  <a class="back-link" href="./index.html">← 回視覺化總覽</a>
+
+  <div class="masthead">
+    <div class="kicker">iPAS AI應用規劃師初級 · 科目一 · L112</div>
+    <h1>混淆矩陣與 Precision／Recall</h1>
+    <div class="sub">
+      <span><b>今日任務</b></span>
+      <span>·</span>
+      <span>讀 → 懂（即測）→ 解釋</span>
+      <span>·</span>
+      <span class="tag">⚠ 重盲區 E031</span>
+    </div>
+  </div>
+
+  <!-- ============ STAGE 1: 讀 ============ -->
+  <div class="stage stage-read">
+
+    <div class="stage-label"><span class="zh">① 讀</span>READ — 建立概念</div>
+
+    <p>模型做的每一次判斷，只有兩個維度會同時發生：<strong class="hl">模型猜的</strong>是「有」還是「沒有」，<strong class="hl">實際上</strong>是「有」還是「沒有」。把這兩個維度交叉，就是<strong class="hl">混淆矩陣（Confusion Matrix）</strong>——所有評估指標的地基，都從這張 2×2 的表格量出來。</p>
+
+    <h2 class="section-title">Part 1 · 混淆矩陣：四個格子分別是什麼</h2>
+    <p>以「篩檢高價客戶」為例：模型猜「是高價客戶」＝<strong>陽性 Positive</strong>；猜「不是」＝<strong>陰性 Negative</strong>。四種組合各有名字：</p>
+
+    <div class="cm-wrap">
+      <div class="cm-grid">
+        <div class="cm-corner"></div>
+        <div class="cm-axis-label">實際：是</div>
+        <div class="cm-axis-label">實際：不是</div>
+
+        <div class="cm-axis-label">模型猜：是</div>
+        <div class="cm-cell cm-tp">
+          <div class="cm-name">TP</div>
+          <div class="cm-full">True Positive · 猜對了「有」</div>
+        </div>
+        <div class="cm-cell cm-fp">
+          <div class="cm-name">FP</div>
+          <div class="cm-full">False Positive · 誤報（狼來了）</div>
+        </div>
+
+        <div class="cm-axis-label">模型猜：不是</div>
+        <div class="cm-cell cm-fn">
+          <div class="cm-name">FN</div>
+          <div class="cm-full">False Negative · 漏抓了</div>
+        </div>
+        <div class="cm-cell cm-tn">
+          <div class="cm-name">TN</div>
+          <div class="cm-full">True Negative · 猜對了「沒有」</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">兩種「猜錯」不是同一件事</div>
+      <p style="margin-bottom:8px;"><strong class="hl-fn">False Negative（漏抓）</strong>：實際是高價客戶，模型卻說「不是」——機會白白流失。</p>
+      <p style="margin-bottom:0;"><strong class="hl-fp">False Positive（誤報）</strong>：實際不是高價客戶，模型卻說「是」——資源花在不對的人身上，像放羊的孩子喊「狼來了」。</p>
+    </div>
+
+    <hr class="divider">
+
+    <h2 class="section-title">Part 2 · Precision 與 Recall：兩把不同的尺</h2>
+    <p>Precision 和 Recall 都是從混淆矩陣量出來的，但<strong class="hl">問的問題完全不同</strong>——一個怕「漏抓」，一個怕「誤報」。</p>
+
+    <div class="formula-pair">
+      <div class="formula-card recall">
+        <h4>Recall 召回率</h4>
+        <div class="formula-en">該抓的，抓到幾成？</div>
+        <div class="formula-frac">
+          <span class="num">TP</span>
+          <span class="denom">TP + <strong class="hl-fn">FN</strong></span>
+        </div>
+        <div class="asks">分母是「<strong class="hl-fn">所有實際為真</strong>」的人。<strong class="hl-fn">FN（漏抓）</strong>越多，Recall 越低——它怕的是「漏掉」。</div>
+      </div>
+      <div class="formula-card precision">
+        <h4>Precision 精確率</h4>
+        <div class="formula-en">說是的，說對幾成？</div>
+        <div class="formula-frac">
+          <span class="num">TP</span>
+          <span class="denom">TP + <strong class="hl-fp">FP</strong></span>
+        </div>
+        <div class="asks">分母是「<strong class="hl-fp">所有模型說是</strong>」的人。<strong class="hl-fp">FP（誤報）</strong>越多，Precision 越低——它怕的是「說錯」。</div>
+      </div>
+    </div>
+
+    <p><span class="error-link">E031</span> 錯題的核心：資料不平衡（少數的高價客戶 vs 多數的一般客戶）時，模型會偷懶偏向「多數」、忽略「少數」——這代表<strong class="hl-fn">少數類別被大量漏抓（FN 暴增）</strong>，所以受傷的是 <strong class="hl-fn">Recall</strong>，不是 Precision。當時誤選「Precision 下降」，就是把「漏抓」跟「說錯」搞反了。</p>
+
+  </div>
+
+  <!-- ============ STAGE 2: 懂（即測）============ -->
+  <div class="stage stage-check">
+
+    <div class="stage-label"><span class="zh">② 懂</span>CHECK — 自我測驗</div>
+
+    <h3 class="sub-title">親手分類：build 出你自己的混淆矩陣</h3>
+    <p>以下 8 筆客戶，「實際」標籤已知。請你扮演模型，逐筆判斷「模型應該猜是還是不是」——這裡刻意模擬<strong class="hl">「模型偏向多數、容易漏抓少數」</strong>的傾向，看看混淆矩陣會怎麼被填出來。</p>
+
+    <div class="classifier" id="classifier">
+      <div class="classifier-title">客戶清單（實際標籤已標示，請點選「模型會猜」）</div>
+
+      <div class="case-row" data-truth="pos">
+        <div class="case-desc">客戶 01 · 月消費 8.2 萬，高頻加購</div>
+        <span class="case-truth truth-pos">實際：高價</span>
+        <div class="case-buttons">
+          <button class="case-btn" data-guess="pos">模型猜：是</button>
+          <button class="case-btn" data-guess="neg">模型猜：不是</button>
+        </div>
+        <div class="case-result"></div>
+      </div>
+
+      <div class="case-row" data-truth="neg">
+        <div class="case-desc">客戶 02 · 月消費 1.1 萬，偶爾購買</div>
+        <span class="case-truth truth-neg">實際：一般</span>
+        <div class="case-buttons">
+          <button class="case-btn" data-guess="pos">模型猜：是</button>
+          <button class="case-btn" data-guess="neg">模型猜：不是</button>
+        </div>
+        <div class="case-result"></div>
+      </div>
+
+      <div class="case-row" data-truth="pos">
+        <div class="case-desc">客戶 03 · 月消費 6.5 萬，近期剛升級會員</div>
+        <span class="case-truth truth-pos">實際：高價</span>
+        <div class="case-buttons">
+          <button class="case-btn" data-guess="pos">模型猜：是</button>
+          <button class="case-btn" data-guess="neg">模型猜：不是</button>
+        </div>
+        <div class="case-result"></div>
+      </div>
+
+      <div class="case-row" data-truth="neg">
+        <div class="case-desc">客戶 04 · 月消費 9 千，長期穩定小額</div>
+        <span class="case-truth truth-neg">實際：一般</span>
+        <div class="case-buttons">
+          <button class="case-btn" data-guess="pos">模型猜：是</button>
+          <button class="case-btn" data-guess="neg">模型猜：不是</button>
+        </div>
+        <div class="case-result"></div>
+      </div>
+
+      <div class="case-row" data-truth="pos">
+        <div class="case-desc">客戶 05 · 月消費 7.8 萬，但購買紀錄很少（樣本稀少的一種）</div>
+        <span class="case-truth truth-pos">實際：高價</span>
+        <div class="case-buttons">
+          <button class="case-btn" data-guess="pos">模型猜：是</button>
+          <button class="case-btn" data-guess="neg">模型猜：不是</button>
+        </div>
+        <div class="case-result"></div>
+      </div>
+
+      <div class="case-row" data-truth="neg">
+        <div class="case-desc">客戶 06 · 月消費 2.3 萬，中等頻率</div>
+        <span class="case-truth truth-neg">實際：一般</span>
+        <div class="case-buttons">
+          <button class="case-btn" data-guess="pos">模型猜：是</button>
+          <button class="case-btn" data-guess="neg">模型猜：不是</button>
+        </div>
+        <div class="case-result"></div>
+      </div>
+
+      <div class="case-row" data-truth="neg">
+        <div class="case-desc">客戶 07 · 月消費 1.5 萬，剛加入</div>
+        <span class="case-truth truth-neg">實際：一般</span>
+        <div class="case-buttons">
+          <button class="case-btn" data-guess="pos">模型猜：是</button>
+          <button class="case-btn" data-guess="neg">模型猜：不是</button>
+        </div>
+        <div class="case-result"></div>
+      </div>
+
+      <div class="case-row" data-truth="neg">
+        <div class="case-desc">客戶 08 · 月消費 5 千，偶爾瀏覽不下單</div>
+        <span class="case-truth truth-neg">實際：一般</span>
+        <div class="case-buttons">
+          <button class="case-btn" data-guess="pos">模型猜：是</button>
+          <button class="case-btn" data-guess="neg">模型猜：不是</button>
+        </div>
+        <div class="case-result"></div>
+      </div>
+
+      <div class="classifier-summary" id="classifierSummary">
+        <span>TP = <b id="cnt-tp">0</b></span>
+        <span>FN = <b id="cnt-fn">0</b></span>
+        <span>FP = <b id="cnt-fp">0</b></span>
+        <span>TN = <b id="cnt-tn">0</b></span>
+        <span>Recall = <b id="calc-recall">—</b></span>
+        <span>Precision = <b id="calc-precision">—</b></span>
+      </div>
+      <button class="classifier-reset" id="classifierReset">重新分類</button>
+    </div>
+
+    <p>試著把客戶 01、03、05 都判「不是」（模擬「少數類別被大量漏抓」）——你會看到 <strong class="hl-fn">FN 上升、Recall 跟著崩掉</strong>，但 Precision 幾乎不受影響。這正是 E031 的核心教訓：<strong>資料不平衡傷的是 Recall，不是 Precision。</strong></p>
+
+    <hr class="divider">
+
+    <div class="quiz" data-answer="B">
+      <div class="q-label">自測 1 / 3</div>
+      <div class="q-text">某疾病篩檢模型，實際有病的 100 人中，模型只抓出 30 人（其餘 70 人被判定「沒病」）。這個情況下，哪個指標會明顯偏低？</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. Precision（模型說有病的人，判斷得不準）</button>
+        <button class="opt" data-key="B">B. Recall（該抓的病人，漏抓了 70 人）</button>
+        <button class="opt" data-key="C">C. 兩者都不受影響，因為只跟模型的信心分數有關</button>
+      </div>
+      <div class="reveal">✅ <b>正解 B。</b>100 個實際有病的人裡漏抓了 70 個，FN 暴增，Recall = 30/(30+70) = 30%，明顯偏低。題目沒提到「模型說有病但其實沒病」的誤報數字，所以無法直接判斷 Precision——但漏抓的核心一定是 Recall 的問題。</div>
+    </div>
+
+    <div class="quiz" data-answer="A">
+      <div class="q-label">自測 2 / 3</div>
+      <div class="q-text">某垃圾郵件過濾器，把 50 封重要的客戶來信也判定成垃圾郵件、直接封鎖（這些信其實不是垃圾郵件）。這個情況下，哪個指標會明顯偏低？</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. Precision（模型說是垃圾郵件的裡面，有一部分判斷錯了）</button>
+        <button class="opt" data-key="B">B. Recall（垃圾郵件都被抓到了，跟這件事無關）</button>
+        <button class="opt" data-key="C">C. 準確率（Accuracy）一定會降到 50% 以下</button>
+      </div>
+      <div class="reveal">✅ <b>正解 A。</b>把不是垃圾郵件的信誤判成垃圾郵件，這是 False Positive（誤報）。FP 增加，Precision = TP/(TP+FP) 的分母變大 → Precision 下降。這是典型的「誤報傷 Precision」情境，跟 E031 的「漏抓傷 Recall」正好相反，兩題放在一起記最清楚。</div>
+    </div>
+
+    <div class="quiz" data-answer="C">
+      <div class="q-label">自測 3 / 3</div>
+      <div class="q-text">關於 Recall 和 Precision 的關係，下列敘述何者最正確？</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. 兩者永遠同時上升或同時下降，沒有取捨關係</button>
+        <button class="opt" data-key="B">B. Recall 只在分類任務有意義，迴歸任務也適用同一公式</button>
+        <button class="opt" data-key="C">C. 想拉高 Recall（少漏抓）常會讓模型更「敢猜是」，反而增加誤報、拉低 Precision，兩者常有取捨</button>
+      </div>
+      <div class="reveal">✅ <b>正解 C。</b>如果模型變得「看到一點點跡象就猜是」，確實比較不會漏抓（Recall 上升），但也更容易把不是的也猜成是（FP 增加，Precision 下降）。這種此消彼長的關係，就是為什麼實務上常看 F1-score（兩者的調和平均）做綜合判斷。</div>
+    </div>
+
+  </div>
+
+  <!-- ============ STAGE 3: 解釋 ============ -->
+  <div class="stage stage-explain">
+
+    <div class="stage-label"><span class="zh">③ 解釋</span>EXPLAIN — 用自己的話講一次</div>
+    <p>蓋住上面內容，把下面每一句話講出聲、講完整——卡住的地方，就是還沒真懂的地方。</p>
+
+    <div class="explain-block">
+      <div class="prompt">請你講講看</div>
+      <ul class="clean">
+        <li>混淆矩陣的四個格子（TP／FN／FP／TN）分別是什麼意思？畫給自己看一次。</li>
+        <li>「漏抓」對應哪個字母、傷的是哪個指標？「誤報」對應哪個字母、傷的是哪個指標？</li>
+        <li>為什麼「資料不平衡、模型偏向多數」這件事，傷的是 Recall 而不是 Precision？</li>
+        <li>如果一家醫院說「我們寧可誤判一些健康的人也不要漏掉真正的病人」，這代表他們更在乎 Recall 還是 Precision？為什麼？</li>
+      </ul>
+    </div>
+
+    <h3 class="sub-title">收尾記憶鉤子</h3>
+    <div class="mnemonic">混淆矩陣：模型猜的 × 實際的，四格
+　TP 猜對「有」／TN 猜對「沒有」
+　FN 漏抓（實際有，猜沒有）／FP 誤報（實際沒有，猜有）
+
+Recall 召回率 = TP / (TP + FN) → 該抓的抓到幾成？怕「漏抓」
+Precision 精確率 = TP / (TP + FP) → 說是的說對幾成？怕「誤報」
+
+★ 資料不平衡、模型偏多數 → 少數類別被漏抓（FN↑）→ Recall 降，不是 Precision（E031）
+★ 拉高 Recall 常讓模型「更敢猜是」→ FP 也跟著增加 → Precision 隨之下降，兩者常互相取捨
+★ 記憶：Recall 找「齊全」（漏不漏）／Precision 找「精準」（準不準）</div>
+
+    <p style="margin-top:20px;">做完這三階段，回到 <code>study/error-log.md</code> 把 E031 標記為已複習一輪；下次隔日重做時，直接看還記不記得住混淆矩陣四格跟兩條公式，而不是重看整篇文章。</p>
+
+  </div>
+
+  <footer>iPAS AI應用規劃師初級 · W1 視覺化三階段學習 · L112 混淆矩陣與 Precision／Recall</footer>
+
+</div>
+
+<script>
+(function () {
+  // ---- Quiz interaction ----
+  document.querySelectorAll('.quiz').forEach(function (quiz) {
+    var answer = quiz.getAttribute('data-answer');
+    var reveal = quiz.querySelector('.reveal');
+    var opts = quiz.querySelectorAll('.opt');
+    opts.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (quiz.classList.contains('answered')) return;
+        quiz.classList.add('answered');
+        opts.forEach(function (o) {
+          o.disabled = true;
+          if (o.getAttribute('data-key') === answer) o.classList.add('correct');
+          else if (o === btn) o.classList.add('wrong');
+        });
+        reveal.classList.add('show');
+      });
+    });
+  });
+
+  // ---- Case classifier: build your own confusion matrix ----
+  var classifier = document.getElementById('classifier');
+  var rows = classifier.querySelectorAll('.case-row');
+
+  function updateSummary() {
+    var tp = 0, fn = 0, fp = 0, tn = 0;
+    rows.forEach(function (row) {
+      var guess = row.getAttribute('data-guess-chosen');
+      var truth = row.getAttribute('data-truth');
+      if (!guess) return;
+      if (truth === 'pos' && guess === 'pos') tp++;
+      else if (truth === 'pos' && guess === 'neg') fn++;
+      else if (truth === 'neg' && guess === 'pos') fp++;
+      else if (truth === 'neg' && guess === 'neg') tn++;
+    });
+    document.getElementById('cnt-tp').textContent = tp;
+    document.getElementById('cnt-fn').textContent = fn;
+    document.getElementById('cnt-fp').textContent = fp;
+    document.getElementById('cnt-tn').textContent = tn;
+    document.getElementById('calc-recall').textContent = (tp + fn) > 0 ? Math.round((tp / (tp + fn)) * 100) + '%' : '—';
+    document.getElementById('calc-precision').textContent = (tp + fp) > 0 ? Math.round((tp / (tp + fp)) * 100) + '%' : '—';
+  }
+
+  rows.forEach(function (row) {
+    var truth = row.getAttribute('data-truth');
+    var buttons = row.querySelectorAll('.case-btn');
+    var resultEl = row.querySelector('.case-result');
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var guess = btn.getAttribute('data-guess');
+        row.setAttribute('data-guess-chosen', guess);
+        buttons.forEach(function (b) { b.classList.remove('chosen-correct', 'chosen-wrong'); });
+        var isMatch = (guess === truth);
+        btn.classList.add(isMatch ? 'chosen-correct' : 'chosen-wrong');
+        var label;
+        if (truth === 'pos' && guess === 'pos') label = 'TP';
+        else if (truth === 'pos' && guess === 'neg') label = 'FN';
+        else if (truth === 'neg' && guess === 'pos') label = 'FP';
+        else label = 'TN';
+        resultEl.textContent = '→ ' + label;
+        updateSummary();
+      });
+    });
+  });
+
+  document.getElementById('classifierReset').addEventListener('click', function () {
+    rows.forEach(function (row) {
+      row.removeAttribute('data-guess-chosen');
+      row.querySelectorAll('.case-btn').forEach(function (b) {
+        b.classList.remove('chosen-correct', 'chosen-wrong');
+      });
+      row.querySelector('.case-result').textContent = '';
+    });
+    updateSummary();
+  });
+})();
+</script>
