@@ -1,0 +1,807 @@
+<title>L114｜LLM、Transformer、RAG 與災難性遺忘</title>
+<style>
+  :root {
+    --paper: #efece4;
+    --paper-raised: #f7f5ee;
+    --ink: #1c2b33;
+    --ink-soft: #4a5a61;
+    --accent: #2b5d74;
+    --accent-soft: #e4ecee;
+    --warn: #b8622c;
+    --warn-soft: #f3e3d5;
+    --good: #4b7a52;
+    --good-soft: #e3ebe1;
+    --line: #cdc6b4;
+    --line-strong: #a89f89;
+    --mono-bg: #22333c;
+    --mono-fg: #d8e4e6;
+    --shadow: 0 1px 2px rgba(28,43,51,0.06), 0 4px 16px rgba(28,43,51,0.05);
+    /* tool semantic colors: prompt / rag / finetune */
+    --prompt: #4b7a52;  --prompt-soft: #e3ebe1;
+    --rag: #2b5d74;     --rag-soft: #e4ecee;
+    --ft: #a06a35;      --ft-soft: #efe1cf;
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #171e22;
+    --paper-raised: #1f282d;
+    --ink: #e6e2d6;
+    --ink-soft: #a3aeae;
+    --accent: #7fb6cc;
+    --accent-soft: #223138;
+    --warn: #e39a67;
+    --warn-soft: #34281f;
+    --good: #8fbf95;
+    --good-soft: #223227;
+    --line: #38423f;
+    --line-strong: #4d5852;
+    --mono-bg: #0e1518;
+    --mono-fg: #cfe3e6;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.25);
+    --prompt: #8fbf95; --prompt-soft: #223227;
+    --rag: #7fb6cc;    --rag-soft: #223138;
+    --ft: #d6a463;     --ft-soft: #3a2f1e;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #171e22;
+      --paper-raised: #1f282d;
+      --ink: #e6e2d6;
+      --ink-soft: #a3aeae;
+      --accent: #7fb6cc;
+      --accent-soft: #223138;
+      --warn: #e39a67;
+      --warn-soft: #34281f;
+      --good: #8fbf95;
+      --good-soft: #223227;
+      --line: #38423f;
+      --line-strong: #4d5852;
+      --mono-bg: #0e1518;
+      --mono-fg: #cfe3e6;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.25);
+      --prompt: #8fbf95; --prompt-soft: #223227;
+      --rag: #7fb6cc;    --rag-soft: #223138;
+      --ft: #d6a463;     --ft-soft: #3a2f1e;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: Georgia, "Iowan Old Style", "Noto Serif TC", "PingFang TC", serif;
+    font-size: 17px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: var(--paper-raised); }
+
+  .wrap { max-width: 780px; margin: 0 auto; padding: 56px 24px 120px; }
+
+  .back-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; font-weight: 600; color: var(--ink-soft);
+    text-decoration: none; margin-bottom: 20px;
+  }
+  .back-link:hover { color: var(--accent); }
+
+  .masthead { margin-bottom: 48px; padding-bottom: 28px; border-bottom: 2px solid var(--ink); }
+  .kicker {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 10px;
+  }
+  h1 {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: clamp(28px, 5vw, 38px); font-weight: 700; line-height: 1.25;
+    margin: 0 0 12px; text-wrap: balance; letter-spacing: -0.01em;
+  }
+  .sub {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 15px; color: var(--ink-soft);
+    display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
+  }
+  .sub b { color: var(--ink); font-weight: 600; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 3px;
+    background: var(--warn-soft); color: var(--warn);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+  }
+
+  .stage {
+    position: relative;
+    padding: 4px 0 8px 28px;
+    margin-bottom: 8px;
+    border-left: 3px solid var(--line-strong);
+  }
+  .stage.stage-read { border-left-color: var(--accent); }
+  .stage.stage-check { border-left-color: var(--warn); }
+  .stage.stage-explain { border-left-color: var(--good); }
+
+  .stage-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+    margin: 40px 0 4px; display: flex; align-items: baseline; gap: 9px;
+  }
+  .stage-read .stage-label { color: var(--accent); }
+  .stage-check .stage-label { color: var(--warn); }
+  .stage-explain .stage-label { color: var(--good); }
+  .stage-label .zh {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 20px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink);
+  }
+
+  h2.section-title {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 23px; font-weight: 700; margin: 30px 0 12px; text-wrap: balance;
+  }
+  h3.sub-title {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 18px; font-weight: 700; margin: 26px 0 10px; color: var(--ink);
+  }
+
+  p { margin: 0 0 14px; max-width: 66ch; }
+  .stage p, .stage ul, .stage .card, .stage figure { max-width: 66ch; }
+
+  strong.hl { color: var(--accent); font-weight: 700; }
+  strong.hl-warn { color: var(--warn); font-weight: 700; }
+  strong.hl-ft { color: var(--ft); font-weight: 700; }
+  strong.hl-prompt { color: var(--prompt); font-weight: 700; }
+
+  code, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+  .card {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 20px;
+    margin: 16px 0;
+    box-shadow: var(--shadow);
+  }
+  .card > *:last-child { margin-bottom: 0; }
+  .card-title {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-soft); margin-bottom: 10px;
+  }
+
+  /* ---------- RAG pipeline flow ---------- */
+  .flow {
+    display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap;
+    margin: 22px 0;
+  }
+  .flow-step {
+    flex: 1; min-width: 150px;
+    background: var(--paper-raised);
+    border: 1px solid color-mix(in srgb, var(--rag) 40%, var(--line));
+    border-radius: 8px;
+    padding: 14px 14px;
+    box-shadow: var(--shadow);
+  }
+  .flow-step .step-num {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11px; font-weight: 700; color: var(--rag);
+    background: var(--rag-soft); border-radius: 999px;
+    padding: 1px 8px; display: inline-block; margin-bottom: 6px;
+  }
+  .flow-step .step-name {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 16.5px; font-weight: 700; margin-bottom: 4px; color: var(--rag);
+  }
+  .flow-step .step-desc {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; color: var(--ink-soft); line-height: 1.55;
+  }
+  .flow-arrow {
+    align-self: center;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 18px; color: var(--ink-soft); font-weight: 700;
+  }
+  @media (max-width: 560px) {
+    .flow { flex-direction: column; }
+    .flow-arrow { align-self: flex-start; transform: rotate(90deg); margin-left: 18px; }
+  }
+
+  /* ---------- ladder (能不動模型就不動) ---------- */
+  .ladder { display: flex; flex-direction: column; gap: 10px; margin: 20px 0; }
+  .ladder-step {
+    display: flex; align-items: flex-start; gap: 14px;
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 14px 16px; box-shadow: var(--shadow);
+  }
+  .ladder-step.l-prompt { background: var(--prompt-soft); border-color: color-mix(in srgb, var(--prompt) 40%, var(--line)); }
+  .ladder-step.l-rag    { background: var(--rag-soft);    border-color: color-mix(in srgb, var(--rag) 40%, var(--line)); margin-left: 24px; }
+  .ladder-step.l-ft     { background: var(--ft-soft);     border-color: color-mix(in srgb, var(--ft) 40%, var(--line)); margin-left: 48px; }
+  @media (max-width: 560px) {
+    .ladder-step.l-rag { margin-left: 12px; }
+    .ladder-step.l-ft { margin-left: 24px; }
+  }
+  .ladder-badge {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    padding: 3px 9px; border-radius: 999px; white-space: nowrap; margin-top: 2px;
+  }
+  .l-prompt .ladder-badge { background: var(--prompt); color: var(--paper-raised); }
+  .l-rag .ladder-badge    { background: var(--rag); color: var(--paper-raised); }
+  .l-ft .ladder-badge     { background: var(--ft); color: var(--paper-raised); }
+  .ladder-body { font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif; font-size: 14.5px; }
+  .ladder-body .ladder-name {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 16.5px; font-weight: 700; margin-bottom: 2px;
+  }
+  .l-prompt .ladder-name { color: var(--prompt); }
+  .l-rag .ladder-name    { color: var(--rag); }
+  .l-ft .ladder-name     { color: var(--ft); }
+  .ladder-body .ladder-desc { color: var(--ink-soft); font-size: 13.5px; line-height: 1.6; }
+
+  /* ---------- triage (interactive) ---------- */
+  .triage {
+    margin: 22px 0;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 22px;
+    box-shadow: var(--shadow);
+  }
+  .triage-title {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-soft); margin-bottom: 14px;
+  }
+  .triage-row {
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  .triage-row:last-of-type { border-bottom: none; }
+  .triage-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .triage-desc {
+    flex: 1; min-width: 220px;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14.5px;
+  }
+  .triage-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+  .triage-btn {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; font-weight: 600;
+    padding: 7px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 5px;
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .triage-btn:hover { border-color: var(--accent); }
+  .triage-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .triage-btn.chosen-correct { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+  .triage-btn.chosen-wrong { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+  .triage-btn.show-correct { border-color: var(--good); color: var(--good); }
+  .triage-why {
+    display: none;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; color: var(--ink-soft);
+    margin-top: 8px; padding-left: 4px;
+  }
+  .triage-why.show { display: block; }
+  .triage-why b { color: var(--ink); }
+  .triage-summary {
+    margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line-strong);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14px; color: var(--ink-soft);
+  }
+  .triage-summary b { color: var(--ink); font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .triage-reset {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; font-weight: 600;
+    color: var(--ink-soft);
+    background: none; border: 1px solid var(--line-strong); border-radius: 5px;
+    padding: 4px 10px; cursor: pointer; margin-top: 12px;
+  }
+  .triage-reset:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ---------- Table ---------- */
+  .table-scroll { overflow-x: auto; margin: 16px 0; }
+  table {
+    border-collapse: collapse; width: 100%;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14.5px; min-width: 480px;
+  }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--ink-soft); border-bottom: 2px solid var(--line-strong);
+  }
+  td.mono, th.mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  tr:last-child td { border-bottom: none; }
+
+  /* ---------- Quiz ---------- */
+  .quiz {
+    background: var(--warn-soft);
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line));
+    border-radius: 6px; padding: 20px 22px; margin: 20px 0;
+  }
+  .quiz .q-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--warn); margin-bottom: 8px;
+  }
+  .quiz .q-text { font-weight: 600; margin-bottom: 14px; }
+  .quiz .opts { display: flex; flex-direction: column; gap: 8px; }
+  .opt {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 15px; text-align: left; padding: 10px 14px;
+    border: 1px solid var(--line-strong); border-radius: 5px;
+    background: var(--paper-raised); color: var(--ink);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+  .opt:hover { border-color: var(--accent); transform: translateX(2px); }
+  .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .opt.correct { background: var(--good-soft); border-color: var(--good); color: var(--ink); font-weight: 600; }
+  .opt.wrong { background: color-mix(in srgb, var(--warn) 14%, var(--paper-raised)); border-color: var(--warn); }
+  .opt[disabled] { cursor: default; }
+  .opt:not(.correct):not(.wrong):disabled { opacity: 0.55; }
+
+  .reveal { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-strong); font-size: 15px; }
+  .reveal.show { display: block; }
+  .reveal b { color: var(--good); }
+
+  .explain-block {
+    background: var(--good-soft);
+    border-left: 3px solid var(--good);
+    border-radius: 0 6px 6px 0;
+    padding: 16px 20px; margin: 16px 0;
+  }
+  .explain-block .prompt {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--good); margin-bottom: 8px;
+  }
+
+  .mnemonic {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    background: var(--mono-bg); color: var(--mono-fg);
+    padding: 14px 18px; border-radius: 6px; font-size: 14px; line-height: 1.8;
+    margin: 16px 0; white-space: pre-wrap;
+  }
+
+  ul.clean { margin: 0 0 14px; padding-left: 22px; }
+  ul.clean li { margin-bottom: 6px; }
+
+  .divider { border: none; border-top: 1px solid var(--line); margin: 48px 0; }
+
+  .error-link {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; color: var(--ink-soft); background: var(--accent-soft);
+    padding: 2px 8px; border-radius: 999px; font-weight: 600;
+  }
+
+  footer {
+    margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; color: var(--ink-soft); text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+
+  <a class="back-link" href="./index.html">← 回視覺化總覽</a>
+
+  <div class="masthead">
+    <div class="kicker">iPAS AI應用規劃師初級 · 科目一 L114（★科二地基）</div>
+    <h1>LLM、Transformer、RAG 與災難性遺忘</h1>
+    <div class="sub">
+      <span><b>W2 · 第三篇</b></span>
+      <span>·</span>
+      <span>讀 → 懂（即測）→ 解釋</span>
+      <span>·</span>
+      <span class="tag">⚠ E023–E025 · E033 · E040 · E048</span>
+    </div>
+  </div>
+
+  <!-- ============ STAGE 1: 讀 ============ -->
+  <div class="stage stage-read">
+
+    <div class="stage-label"><span class="zh">① 讀</span>READ — 建立概念</div>
+
+    <p>這一頁是<strong class="hl">科目二的地基</strong>。科二 L122 反覆考的「提示工程 vs RAG vs 微調怎麼選」，前提是你先搞清楚：LLM 天生缺什麼、Transformer 卡在哪、微調會付出什麼代價、RAG 又是來補哪個洞的。把因果鏈接起來，科二的情境題就會變成常識題。</p>
+
+    <h2 class="section-title">Part 1 · LLM 是什麼，天生缺什麼</h2>
+    <p><strong class="hl">大型語言模型（LLM）</strong>＝用海量文本預訓練出來的「接龍機器」——它做的事永遠是<strong>預測下一個詞</strong>。這個出身決定了三個先天限制，考題九成從這三個洞出發：</p>
+
+    <div class="card">
+      <div class="card-title">LLM 三大先天限制（考題發射台）</div>
+      <p style="margin-bottom:8px;">① <strong class="hl-warn">知識凍結</strong>：訓練完成那一刻知識就停了，不會自己更新 → 回答<strong>過時</strong>。</p>
+      <p style="margin-bottom:8px;">② <strong class="hl-warn">幻覺（Hallucination）</strong>：不知道的也硬掰，而且語氣很有自信 → <strong>勿高估 LLM</strong>（科二反射）。</p>
+      <p style="margin-bottom:0;">③ <strong class="hl-warn">上下文視窗（Context Window）</strong>：一次能「讀進去」的字數有上限 → 超長文本<strong>記不住、保留不住整篇</strong>。</p>
+    </div>
+
+    <p><span class="error-link">E040</span> 的教訓：上下文的問題有<strong class="hl">兩種，方向不同</strong>——題幹講「<strong>超長／長篇</strong>」，撞到的是<strong>長度限制</strong>（視窗塞不下、記憶容量有限）；題幹講「<strong>矛盾／雜訊</strong>」，才是<strong>內容污染</strong>（採信錯的一方、引發幻覺）。當時把「超長」誤想成污染，方向就偏了。</p>
+
+    <h2 class="section-title">Part 2 · Transformer：自注意力與 n² 瓶頸</h2>
+    <p>LLM 的骨架是 <strong class="hl">Transformer</strong>，核心機制是<strong class="hl">自注意力（Self-Attention）</strong>：處理每一個詞的時候，都要回頭看序列裡的<strong>所有</strong>詞來決定該注意誰。像 n 個人開會，每個人都要跟其他每個人握手——握手次數隨人數<strong>平方</strong>暴增。</p>
+
+    <div class="mnemonic">4 個詞 → 4×4 = 16 次注意力計算
+8 個詞 → 8×8 = 64 次（長度 ×2，成本 ×4）
+
+★ 注意力矩陣 n×n → 計算與記憶體 O(n²) 平方級成長
+★ 這就是「非常長的輸入序列」的主要計算瓶頸（E025）</div>
+
+    <div class="card">
+      <div class="card-title">送分反射（E025）</div>
+      <p style="margin-bottom:0;">題目出現「<strong>長序列／序列長度／計算瓶頸</strong>」→ 直接找「<strong class="hl">隨序列長度平方成長的自注意力</strong>」選項。不懂細節也能拿分。解法名詞順便記：稀疏注意力、FlashAttention、滑動視窗。</p>
+    </div>
+
+    <h3 class="sub-title">模型太大跑不動？——模型壓縮三法</h3>
+    <div class="table-scroll">
+      <table>
+        <tr><th>方法</th><th>做什麼</th><th>一句話記</th></tr>
+        <tr><td><b>剪枝 Pruning</b></td><td>移除影響小、冗餘的權重參數</td><td>修剪樹枝，剪掉沒用的</td></tr>
+        <tr><td><b>量化 Quantization</b></td><td>降低數值精度（如 32 位元 → 8 位元）</td><td>畫質調低，檔案變小</td></tr>
+        <tr><td><b>蒸餾 Distillation</b></td><td>大模型（老師）教小模型（學生）</td><td>老師教學生，濃縮功力</td></tr>
+      </table>
+    </div>
+    <p><span class="error-link">E024</span> 選項常混進來的干擾項：「<strong>只更新部分權重、凍結其他</strong>」——那是<strong class="hl-ft">參數高效微調（LoRA／凍結層）</strong>，屬於微調技巧，<strong>不是壓縮</strong>。壓縮是讓模型變小變快，LoRA 是讓微調變便宜，目的不同。</p>
+
+    <h2 class="section-title">Part 3 · 微調與災難性遺忘：為新丟舊</h2>
+    <p><strong class="hl-ft">微調（Fine-tuning）</strong>＝拿預訓練好的模型，再用少量領域資料繼續訓練，把某種能力「烙進模型本體」。但動模型是有代價的：</p>
+
+    <div class="card">
+      <div class="card-title">災難性遺忘 Catastrophic Forgetting（E023）</div>
+      <p style="margin-bottom:8px;">微調學新任務時<strong class="hl-warn">過度適應新資料</strong>，把<strong class="hl-warn">預訓練學到的舊知識忘掉</strong> → 原有任務表現變差。</p>
+      <p style="margin-bottom:8px;">★ 方向別搞反：忘的是「<strong>舊的、廣泛的</strong>」知識（為新丟舊），<strong>不是</strong>「記不住新的」。「災難性」形容的是<strong>遺忘的內容珍貴</strong>，不是「聽起來嚴重」。</p>
+      <p style="margin-bottom:0;">解法：漸進式微調、微調時<strong>混入部分原始資料</strong>一起訓練。</p>
+    </div>
+
+    <p><span class="error-link">E023</span> 當時的錯法值得記：用「哪個聽起來比較嚴重＝比較像災難」挑答案。正確做法是<strong class="hl">看定義的方向對不對</strong>——遺忘的主詞是誰、丟掉的是什麼。</p>
+
+    <h2 class="section-title">Part 4 · RAG：讓 LLM 改成「開書考」</h2>
+    <p><strong class="hl">RAG（Retrieval-Augmented Generation，檢索增強生成）</strong>＝LLM 回答之前，先去外部知識庫查相關資料，再根據查到的內容回答。純 LLM 是<strong>閉卷考</strong>（全靠訓練時的記憶），RAG 是<strong class="hl">開書考</strong>（當場翻資料）。</p>
+
+    <div class="flow">
+      <div class="flow-step">
+        <div class="step-num">STEP 1</div>
+        <div class="step-name">檢索 Retrieval</div>
+        <div class="step-desc">把問題轉成向量（Embedding），去向量資料庫找最相關的文件段落</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="step-num">STEP 2</div>
+        <div class="step-name">增強 Augmented</div>
+        <div class="step-desc">把查到的資料塞進提示，跟問題一起餵給模型</div>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-step">
+        <div class="step-num">STEP 3</div>
+        <div class="step-name">生成 Generation</div>
+        <div class="step-desc">模型根據查到的資料回答，可附出處</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">RAG 一次解決 LLM 兩大痛（對回 Part 1）</div>
+      <p style="margin-bottom:8px;">① <strong class="hl">知識過時</strong> → 知識庫隨時更新，模型不用重訓就有新知識。</p>
+      <p style="margin-bottom:0;">② <strong class="hl">幻覺</strong> → 逼模型「根據查到的資料」回答，還能附出處供查證。</p>
+    </div>
+
+    <p>常考關聯名詞：<strong>Embedding</strong>（文字→向量）、<strong>向量資料庫</strong>、<strong>索引 Index</strong>。<span class="error-link">E033</span> 考過營運痛點：每次更新文件要完整重建索引、期間無法服務 → 病根是「完整重建」→ 解法選<strong class="hl">增量／分段更新索引</strong>。找病根、對症下藥。</p>
+
+    <h2 class="section-title">Part 5 · 分工決策：能不動模型就不動</h2>
+    <p>科二頭號考點來了。三種讓 LLM 變好用的手段，<strong class="hl">成本由低到高</strong>排成一個階梯——<strong>先試便宜的，便宜的解決不了才往上爬</strong>：</p>
+
+    <div class="ladder">
+      <div class="ladder-step l-prompt">
+        <span class="ladder-badge">成本最低</span>
+        <div class="ladder-body">
+          <div class="ladder-name">提示工程 Prompt Engineering</div>
+          <div class="ladder-desc">改「怎麼問」：指定格式、給範例（Few-shot）、要求條列——這一次的輸出行為。不動模型、不建系統。</div>
+        </div>
+      </div>
+      <div class="ladder-step l-rag">
+        <span class="ladder-badge">成本中</span>
+        <div class="ladder-body">
+          <div class="ladder-name">RAG 檢索增強</div>
+          <div class="ladder-desc">外掛知識庫：即時知識、內部文件、要附出處、天天在變的內容。更新知識庫就好，不動模型。</div>
+        </div>
+      </div>
+      <div class="ladder-step l-ft">
+        <span class="ladder-badge">成本最高</span>
+        <div class="ladder-body">
+          <div class="ladder-name">微調 Fine-tuning</div>
+          <div class="ladder-desc">動模型本體：長期穩定的語氣／風格／領域能力，微調一次定調。代價＝算力成本＋災難性遺忘風險，所以「會變的東西」絕不用微調追。</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <tr><th>題幹關鍵字</th><th>選什麼</th><th>為什麼</th></tr>
+        <tr><td>固定輸出格式／給幾個範例模仿</td><td><b>提示工程</b></td><td>一次性行為，改問法就好</td></tr>
+        <tr><td>每日新文件／即時資訊／內部知識庫／附出處</td><td><b>RAG</b></td><td>會變的東西，檢索更新不動模型</td></tr>
+        <tr><td>語氣長期一致／固定專業風格／穩定領域能力</td><td><b>微調</b></td><td>穩定的東西，烙進模型一次定調</td></tr>
+        <tr><td>「每週／每日重新微調」</td><td><b>幾乎必錯</b></td><td>頻繁重訓＝成本高＋不穩，紅線</td></tr>
+      </table>
+    </div>
+
+    <p><span class="error-link">E048</span> 雙教訓：①正解是「語氣用微調定調＋文件用 RAG 更新」的<strong class="hl">分工</strong>，當時直覺選對又改掉（老毛病 P1）；②「<strong>僅</strong>透過檢索更新文件」不是絕對化陷阱——「僅／只」限定的是<strong>正確的分工</strong>時是好字，別看到就排除。</p>
+
+  </div>
+
+  <!-- ============ STAGE 2: 懂（即測）============ -->
+  <div class="stage stage-check">
+
+    <div class="stage-label"><span class="zh">② 懂</span>CHECK — 自我測驗</div>
+
+    <h3 class="sub-title">分診台：提示工程、RAG 還是微調？</h3>
+    <p>以下 8 個需求，逐一判斷該用哪個手段。心法只有一條：<strong class="hl">能不動模型就不動</strong>——先想提示工程夠不夠，再想是不是「會變的知識」（RAG），最後才是「穩定的能力／語氣」（微調）。</p>
+
+    <div class="triage" id="triage">
+      <div class="triage-title">需求清單（點選你的判斷）</div>
+
+      <div class="triage-row" data-correct="prompt">
+        <div class="triage-top">
+          <div class="triage-desc">01 · 要求模型的回覆一律輸出成固定的 JSON 欄位格式</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="prompt">提示工程</button>
+            <button class="triage-btn" data-tool="rag">RAG</button>
+            <button class="triage-btn" data-tool="ft">微調</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>提示工程。</b>指定輸出格式是「怎麼問」的問題，一句指令解決，不需要動知識也不需要動模型。</div>
+      </div>
+
+      <div class="triage-row" data-correct="rag">
+        <div class="triage-top">
+          <div class="triage-desc">02 · 客服機器人要能回答「今天剛更新」的產品規格</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="prompt">提示工程</button>
+            <button class="triage-btn" data-tool="rag">RAG</button>
+            <button class="triage-btn" data-tool="ft">微調</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>RAG。</b>「今天剛更新」＝會變的即時知識，更新知識庫即可。用微調追每日更新＝頻繁重訓紅線。</div>
+      </div>
+
+      <div class="triage-row" data-correct="ft">
+        <div class="triage-top">
+          <div class="triage-desc">03 · 法律事務所的文件助理，要長期維持一致的正式語氣</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="prompt">提示工程</button>
+            <button class="triage-btn" data-tool="rag">RAG</button>
+            <button class="triage-btn" data-tool="ft">微調</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>微調。</b>「長期一致的語氣」是穩定不變的能力，微調一次定調最穩（E048 的正解分工裡，語氣就歸微調管）。</div>
+      </div>
+
+      <div class="triage-row" data-correct="rag">
+        <div class="triage-top">
+          <div class="triage-desc">04 · 回答員工關於內部規章的提問，且要附上出處條文</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="prompt">提示工程</button>
+            <button class="triage-btn" data-tool="rag">RAG</button>
+            <button class="triage-btn" data-tool="ft">微調</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>RAG。</b>「內部文件＋附出處」是 RAG 的招牌場景：檢索到哪段就引哪段，可查證、可更新。</div>
+      </div>
+
+      <div class="triage-row" data-correct="prompt">
+        <div class="triage-top">
+          <div class="triage-desc">05 · 給模型看兩三個標注範例，讓它模仿著做文本分類（Few-shot）</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="prompt">提示工程</button>
+            <button class="triage-btn" data-tool="rag">RAG</button>
+            <button class="triage-btn" data-tool="ft">微調</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>提示工程。</b>Few-shot＝在提示裡給範例，是提示技巧三兄弟（Zero-shot／Few-shot／CoT）之一，完全不動模型。</div>
+      </div>
+
+      <div class="triage-row" data-correct="ft">
+        <div class="triage-top">
+          <div class="triage-desc">06 · 模型看不懂放射科報告術語，需要長期具備這項專業判讀能力</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="prompt">提示工程</button>
+            <button class="triage-btn" data-tool="rag">RAG</button>
+            <button class="triage-btn" data-tool="ft">微調</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>微調。</b>「長期、穩定的領域能力」要烙進模型本體。注意配套：小心災難性遺忘，微調時混入原資料。</div>
+      </div>
+
+      <div class="triage-row" data-correct="rag">
+        <div class="triage-top">
+          <div class="triage-desc">07 · 模型常對最新時事「一本正經地亂編」，想降低這種幻覺</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="prompt">提示工程</button>
+            <button class="triage-btn" data-tool="rag">RAG</button>
+            <button class="triage-btn" data-tool="ft">微調</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>RAG。</b>最新時事＝訓練後才發生的知識，模型「不知道又硬掰」。讓它先查再答，從源頭斷幻覺。</div>
+      </div>
+
+      <div class="triage-row" data-correct="prompt">
+        <div class="triage-top">
+          <div class="triage-desc">08 · 這一次的報告想要條列式、繁體中文、200 字以內</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="prompt">提示工程</button>
+            <button class="triage-btn" data-tool="rag">RAG</button>
+            <button class="triage-btn" data-tool="ft">微調</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>提示工程。</b>「這一次」的輸出要求，寫進指令就好。跟 03 對照：一次性要求用提示、長期一致才動微調。</div>
+      </div>
+
+      <div class="triage-summary" id="triageSummary">答對 <b id="triage-score">0</b> / <b>8</b></div>
+      <button class="triage-reset" id="triageReset">重新分診</button>
+    </div>
+
+    <hr class="divider">
+
+    <div class="quiz" data-answer="C">
+      <div class="q-label">自測 1 / 4</div>
+      <div class="q-text">對非常長的輸入序列進行推理時，Transformer 架構的主要計算瓶頸是？（E025 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. Softmax 函數的計算過於繁重</button>
+        <button class="opt" data-key="B">B. Embedding 查找隨詞彙表大小指數成長</button>
+        <button class="opt" data-key="C">C. 自注意力的計算與記憶體隨序列長度呈平方級成長</button>
+      </div>
+      <div class="reveal">✅ <b>正解 C。</b>題幹講「非常長的序列」→ 找「隨<strong>序列長度</strong>成長」的選項。自注意力要建 n×n 注意力矩陣，O(n²)。B 的詞彙表大小跟序列長度無關（查表很快），A 不是主要瓶頸。</div>
+    </div>
+
+    <div class="quiz" data-answer="B">
+      <div class="q-label">自測 2 / 4</div>
+      <div class="q-text">微調過程發生「災難性遺忘」，最可能出現的情況是？（E023 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. 模型表現變得隨機，完全無法記住新知識</button>
+        <button class="opt" data-key="B">B. 過度適應微調資料、遺忘預訓練的廣泛知識，原本擅長的任務表現變差</button>
+        <button class="opt" data-key="C">C. 訓練資源不足導致無法收斂</button>
+      </div>
+      <div class="reveal">✅ <b>正解 B。</b>方向是關鍵：災難性遺忘＝<strong>為新丟舊</strong>——新任務學會了，但預訓練的舊知識被洗掉。A 說「記不住新的」方向正好相反，這正是 E023 當時的錯選。判斷靠「定義方向」，不靠「聽起來嚴不嚴重」。</div>
+    </div>
+
+    <div class="quiz" data-answer="D">
+      <div class="q-label">自測 3 / 4</div>
+      <div class="q-text">文件助理需要：語氣長期一致＋每天讀取新上傳的文件＋避免頻繁重訓。最合適的策略是？（E048 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. 每週重新 Fine-tune 一次，逐步取代 RAG</button>
+        <button class="opt" data-key="B">B. 完全不微調，僅靠提示工程控制語氣</button>
+        <button class="opt" data-key="C">C. 每日對新文件做增量微調，避免依賴檢索</button>
+        <button class="opt" data-key="D">D. 語氣用微調定調，文件僅透過檢索（RAG）更新，不頻繁改動模型</button>
+      </div>
+      <div class="reveal">✅ <b>正解 D。</b>分工：<strong>微調管穩定的（語氣）、RAG 管會變的（每日文件）</strong>。A／C 都在頻繁重訓＝踩紅線。注意 D 的「僅透過檢索更新文件」是正確分工的描述，不是絕對化陷阱——「僅」字限定對了對象就是好字（E048 老毛病 P2 重點）。</div>
+    </div>
+
+    <div class="quiz" data-answer="B">
+      <div class="q-label">自測 4 / 4</div>
+      <div class="q-text">RAG 系統回應偶爾過時，且每次更新文件都要完整重建索引、期間無法服務。最適合的改善做法是？（E033 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. 提升索引重建的運算效能，縮短重建時間</button>
+        <button class="opt" data-key="B">B. 改採增量／分段更新索引，不需每次全部重建</button>
+        <button class="opt" data-key="C">C. 調整生成模型的隨機性參數</button>
+      </div>
+      <div class="reveal">✅ <b>正解 B。</b>找病根：問題出在「每次都要<strong>完整重建</strong>」→ 直接解決病根＝改增量更新。A 是治標（重建變快但仍要全部重建、仍中斷），C 動生成端跟索引無關。情境題通用武器：鎖定病根、選直接根治者。</div>
+    </div>
+
+  </div>
+
+  <!-- ============ STAGE 3: 解釋 ============ -->
+  <div class="stage stage-explain">
+
+    <div class="stage-label"><span class="zh">③ 解釋</span>EXPLAIN — 用自己的話講一次</div>
+    <p>蓋住上面內容，把下面每一題講出聲、講完整——卡住的地方，就是還沒真懂的地方。</p>
+
+    <div class="explain-block">
+      <div class="prompt">請你講講看</div>
+      <ul class="clean">
+        <li>LLM 的三大先天限制是哪三個？RAG 補的是其中哪兩個、怎麼補？</li>
+        <li>用「開書考 vs 閉卷考」講一次 RAG 跟純 LLM 的差別，並說出 RAG 三步驟的名字。</li>
+        <li>Transformer 處理長序列為什麼是 n² 瓶頸？用「開會握手」講一次。</li>
+        <li>災難性遺忘忘掉的是什麼？為什麼「記不住新知識」是方向相反的錯誤選項？</li>
+        <li>「語氣一致＋每日新文件」的系統該怎麼分工？為什麼「每週重新微調」幾乎必錯？</li>
+        <li>「超長上下文」和「上下文有矛盾雜訊」分別撞到什麼問題？（E040 的兩分法）</li>
+        <li>模型壓縮三法是哪三個？「凍結大部分參數只調一小部分」為什麼不算壓縮？</li>
+      </ul>
+    </div>
+
+    <h3 class="sub-title">收尾記憶鉤子</h3>
+    <div class="mnemonic">LLM 三大先天限制：知識凍結（過時）／幻覺（硬掰）／上下文視窗（超長記不住）
+　E040 兩分法：「超長」→ 長度限制 ≠「矛盾雜訊」→ 內容污染
+
+Transformer：自注意力＝每個詞跟所有詞握手 → n×n 矩陣 → O(n²)
+　題見「長序列＋瓶頸」→ 反射選「隨序列長度平方成長」
+　壓縮三法：剪枝（移除）／量化（降精度）／蒸餾（師教徒）；LoRA＝高效微調非壓縮
+
+災難性遺忘：微調為新丟舊 → 忘「預訓練舊知識」→ 原任務變差
+　解法：漸進式微調、混入原資料
+
+RAG＝開書考：檢索 → 增強 → 生成；治「過時＋幻覺」兩大痛
+　索引每次全重建＝病根 → 增量／分段更新（E033）
+
+★ 分工階梯（能不動模型就不動）：
+　提示工程＝這一次的格式行為（最便宜）
+　RAG＝會變的知識（每日文件／即時／附出處）
+　微調＝穩定的能力語氣（一次定調）
+　「每週／每日重新微調」＝頻繁重訓紅線，幾乎必錯（E048）</div>
+
+    <p style="margin-top:20px;">做完這三階段，回 <code>study/error-log.md</code> 把 E023、E024、E025、E033、E040、E048 各標一輪 R1；自測 3 的 E048 是 P1／P2 老毛病重災區，答題時留意自己有沒有又想「推翻直覺」或「看到僅就排除」。</p>
+
+  </div>
+
+  <footer>iPAS AI應用規劃師初級 · W2 視覺化三階段學習 · L114 LLM／Transformer／RAG／災難性遺忘</footer>
+
+</div>
+
+<script>
+(function () {
+  // ---- Quiz interaction ----
+  document.querySelectorAll('.quiz').forEach(function (quiz) {
+    var answer = quiz.getAttribute('data-answer');
+    var reveal = quiz.querySelector('.reveal');
+    var opts = quiz.querySelectorAll('.opt');
+    opts.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (quiz.classList.contains('answered')) return;
+        quiz.classList.add('answered');
+        opts.forEach(function (o) {
+          o.disabled = true;
+          if (o.getAttribute('data-key') === answer) o.classList.add('correct');
+          else if (o === btn) o.classList.add('wrong');
+        });
+        reveal.classList.add('show');
+      });
+    });
+  });
+
+  // ---- Triage: prompt vs RAG vs fine-tune ----
+  var triage = document.getElementById('triage');
+  var rows = triage.querySelectorAll('.triage-row');
+
+  function updateScore() {
+    var score = 0;
+    rows.forEach(function (row) {
+      if (row.getAttribute('data-result') === 'correct') score++;
+    });
+    document.getElementById('triage-score').textContent = score;
+  }
+
+  rows.forEach(function (row) {
+    var correct = row.getAttribute('data-correct');
+    var buttons = row.querySelectorAll('.triage-btn');
+    var why = row.querySelector('.triage-why');
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (row.getAttribute('data-result')) return; // answered
+        var tool = btn.getAttribute('data-tool');
+        var isCorrect = (tool === correct);
+        row.setAttribute('data-result', isCorrect ? 'correct' : 'wrong');
+        buttons.forEach(function (b) {
+          b.disabled = true;
+          if (b === btn) b.classList.add(isCorrect ? 'chosen-correct' : 'chosen-wrong');
+          else if (b.getAttribute('data-tool') === correct) b.classList.add('show-correct');
+        });
+        why.classList.add('show');
+        updateScore();
+      });
+    });
+  });
+
+  document.getElementById('triageReset').addEventListener('click', function () {
+    rows.forEach(function (row) {
+      row.removeAttribute('data-result');
+      row.querySelectorAll('.triage-btn').forEach(function (b) {
+        b.disabled = false;
+        b.classList.remove('chosen-correct', 'chosen-wrong', 'show-correct');
+      });
+      row.querySelector('.triage-why').classList.remove('show');
+    });
+    updateScore();
+  });
+})();
+</script>
