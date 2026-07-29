@@ -16,6 +16,8 @@
   - `study/visual/index.html` — 視覺化學習總覽頁（列出 W1–W3 全部主題，已完成/待做狀態）
   - `study/visual/l112-feature-engineering.html` — 敘述統計/前處理/特徵工程四法（E028/E030/E036）
   - `study/visual/l112-confusion-matrix.html` — 混淆矩陣/Precision/Recall（E031），含互動分類器
+  - `study/visual/l113-learning-types.html` — 監督/非監督/強化+過擬合+任務辨識對照表（W2 第一篇，2026-07-29）
+  - `study/visual/l114-dl-generative-xai.html` — DL/生成式vs鑑別式/XAI-LIME（W2 第二篇，2026-07-29）
   - `study/visual/l114-llm-transformer-rag.html` — LLM/Transformer/RAG/災難性遺忘（W2 第三篇，2026-07-29）
 - **待辦（下次可做）**：後續每個 W1–W3 主題視覺化頁做完，記得同步更新 `study/visual/index.html` 的狀態（pending → done）
 
