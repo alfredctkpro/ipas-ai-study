@@ -1,0 +1,782 @@
+<title>L113｜監督、非監督、強化學習與過擬合</title>
+<style>
+  :root {
+    --paper: #efece4;
+    --paper-raised: #f7f5ee;
+    --ink: #1c2b33;
+    --ink-soft: #4a5a61;
+    --accent: #2b5d74;
+    --accent-soft: #e4ecee;
+    --warn: #b8622c;
+    --warn-soft: #f3e3d5;
+    --good: #4b7a52;
+    --good-soft: #e3ebe1;
+    --line: #cdc6b4;
+    --line-strong: #a89f89;
+    --mono-bg: #22333c;
+    --mono-fg: #d8e4e6;
+    --shadow: 0 1px 2px rgba(28,43,51,0.06), 0 4px 16px rgba(28,43,51,0.05);
+    /* learning-type semantic colors */
+    --sup: #2b5d74;   --sup-soft: #e4ecee;   /* 監督 */
+    --unsup: #4b7a52; --unsup-soft: #e3ebe1; /* 非監督 */
+    --rl: #a06a35;    --rl-soft: #efe1cf;    /* 強化 */
+    --semi: #6b7b80;  --semi-soft: #e4e8e8;  /* 半監督 */
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #171e22;
+    --paper-raised: #1f282d;
+    --ink: #e6e2d6;
+    --ink-soft: #a3aeae;
+    --accent: #7fb6cc;
+    --accent-soft: #223138;
+    --warn: #e39a67;
+    --warn-soft: #34281f;
+    --good: #8fbf95;
+    --good-soft: #223227;
+    --line: #38423f;
+    --line-strong: #4d5852;
+    --mono-bg: #0e1518;
+    --mono-fg: #cfe3e6;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.25);
+    --sup: #7fb6cc;   --sup-soft: #223138;
+    --unsup: #8fbf95; --unsup-soft: #223227;
+    --rl: #d6a463;    --rl-soft: #3a2f1e;
+    --semi: #8a9a9a;  --semi-soft: #26302f;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #171e22;
+      --paper-raised: #1f282d;
+      --ink: #e6e2d6;
+      --ink-soft: #a3aeae;
+      --accent: #7fb6cc;
+      --accent-soft: #223138;
+      --warn: #e39a67;
+      --warn-soft: #34281f;
+      --good: #8fbf95;
+      --good-soft: #223227;
+      --line: #38423f;
+      --line-strong: #4d5852;
+      --mono-bg: #0e1518;
+      --mono-fg: #cfe3e6;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.25);
+      --sup: #7fb6cc;   --sup-soft: #223138;
+      --unsup: #8fbf95; --unsup-soft: #223227;
+      --rl: #d6a463;    --rl-soft: #3a2f1e;
+      --semi: #8a9a9a;  --semi-soft: #26302f;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: Georgia, "Iowan Old Style", "Noto Serif TC", "PingFang TC", serif;
+    font-size: 17px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: var(--paper-raised); }
+
+  .wrap { max-width: 780px; margin: 0 auto; padding: 56px 24px 120px; }
+
+  .back-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; font-weight: 600; color: var(--ink-soft);
+    text-decoration: none; margin-bottom: 20px;
+  }
+  .back-link:hover { color: var(--accent); }
+
+  .masthead { margin-bottom: 48px; padding-bottom: 28px; border-bottom: 2px solid var(--ink); }
+  .kicker {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 10px;
+  }
+  h1 {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: clamp(28px, 5vw, 38px); font-weight: 700; line-height: 1.25;
+    margin: 0 0 12px; text-wrap: balance; letter-spacing: -0.01em;
+  }
+  .sub {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 15px; color: var(--ink-soft);
+    display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
+  }
+  .sub b { color: var(--ink); font-weight: 600; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 3px;
+    background: var(--warn-soft); color: var(--warn);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+  }
+
+  .stage {
+    position: relative;
+    padding: 4px 0 8px 28px;
+    margin-bottom: 8px;
+    border-left: 3px solid var(--line-strong);
+  }
+  .stage.stage-read { border-left-color: var(--accent); }
+  .stage.stage-check { border-left-color: var(--warn); }
+  .stage.stage-explain { border-left-color: var(--good); }
+
+  .stage-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+    margin: 40px 0 4px; display: flex; align-items: baseline; gap: 9px;
+  }
+  .stage-read .stage-label { color: var(--accent); }
+  .stage-check .stage-label { color: var(--warn); }
+  .stage-explain .stage-label { color: var(--good); }
+  .stage-label .zh {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 20px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink);
+  }
+
+  h2.section-title {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 23px; font-weight: 700; margin: 30px 0 12px; text-wrap: balance;
+  }
+  h3.sub-title {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 18px; font-weight: 700; margin: 26px 0 10px; color: var(--ink);
+  }
+
+  p { margin: 0 0 14px; max-width: 66ch; }
+  .stage p, .stage ul, .stage .card, .stage figure { max-width: 66ch; }
+
+  strong.hl { color: var(--accent); font-weight: 700; }
+  strong.hl-warn { color: var(--warn); font-weight: 700; }
+  strong.hl-unsup { color: var(--unsup); font-weight: 700; }
+  strong.hl-rl { color: var(--rl); font-weight: 700; }
+
+  code, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+  .card {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 20px;
+    margin: 16px 0;
+    box-shadow: var(--shadow);
+  }
+  .card > *:last-child { margin-bottom: 0; }
+  .card-title {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-soft); margin-bottom: 10px;
+  }
+
+  /* ---------- four-type grid ---------- */
+  .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
+  @media (max-width: 560px) { .type-grid { grid-template-columns: 1fr; } }
+  .type-card {
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 16px 18px; box-shadow: var(--shadow);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+  }
+  .type-card.t-sup   { background: var(--sup-soft);   border-color: color-mix(in srgb, var(--sup) 40%, var(--line)); }
+  .type-card.t-unsup { background: var(--unsup-soft); border-color: color-mix(in srgb, var(--unsup) 40%, var(--line)); }
+  .type-card.t-rl    { background: var(--rl-soft);    border-color: color-mix(in srgb, var(--rl) 40%, var(--line)); }
+  .type-card.t-semi  { background: var(--semi-soft);  border-color: color-mix(in srgb, var(--semi) 40%, var(--line)); }
+  .type-card .type-name {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 17px; font-weight: 700; margin-bottom: 2px;
+  }
+  .t-sup .type-name   { color: var(--sup); }
+  .t-unsup .type-name { color: var(--unsup); }
+  .t-rl .type-name    { color: var(--rl); }
+  .t-semi .type-name  { color: var(--semi); }
+  .type-card .type-key {
+    font-size: 12.5px; font-weight: 700; margin-bottom: 8px; color: var(--ink);
+  }
+  .type-card .type-desc { font-size: 13.5px; color: var(--ink-soft); line-height: 1.6; }
+
+  /* ---------- fit duo (欠擬合 vs 過擬合) ---------- */
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0; }
+  @media (max-width: 560px) { .duo { grid-template-columns: 1fr; } }
+  .duo-card { border-radius: 8px; padding: 18px 20px; border: 1px solid var(--line); }
+  .duo-card.under { background: var(--semi-soft); border-color: color-mix(in srgb, var(--semi) 40%, var(--line)); }
+  .duo-card.over  { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+  .duo-card h4 {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 17px; font-weight: 700; margin: 0 0 4px;
+  }
+  .duo-card.under h4 { color: var(--semi); }
+  .duo-card.over h4 { color: var(--warn); }
+  .duo-card .duo-en {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; color: var(--ink-soft); margin-bottom: 10px;
+  }
+  .duo-card ul {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13.5px; margin: 0; padding-left: 18px; line-height: 1.7;
+  }
+
+  /* ---------- triage (interactive) ---------- */
+  .triage {
+    margin: 22px 0;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 22px;
+    box-shadow: var(--shadow);
+  }
+  .triage-title {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-soft); margin-bottom: 14px;
+  }
+  .triage-row { padding: 12px 4px; border-bottom: 1px solid var(--line); }
+  .triage-row:last-of-type { border-bottom: none; }
+  .triage-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .triage-desc {
+    flex: 1; min-width: 220px;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14.5px;
+  }
+  .triage-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+  .triage-btn {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; font-weight: 600;
+    padding: 7px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 5px;
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .triage-btn:hover { border-color: var(--accent); }
+  .triage-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .triage-btn.chosen-correct { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+  .triage-btn.chosen-wrong { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+  .triage-btn.show-correct { border-color: var(--good); color: var(--good); }
+  .triage-why {
+    display: none;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; color: var(--ink-soft);
+    margin-top: 8px; padding-left: 4px;
+  }
+  .triage-why.show { display: block; }
+  .triage-why b { color: var(--ink); }
+  .triage-summary {
+    margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line-strong);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14px; color: var(--ink-soft);
+  }
+  .triage-summary b { color: var(--ink); font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .triage-reset {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; font-weight: 600;
+    color: var(--ink-soft);
+    background: none; border: 1px solid var(--line-strong); border-radius: 5px;
+    padding: 4px 10px; cursor: pointer; margin-top: 12px;
+  }
+  .triage-reset:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ---------- Table ---------- */
+  .table-scroll { overflow-x: auto; margin: 16px 0; }
+  table {
+    border-collapse: collapse; width: 100%;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14.5px; min-width: 480px;
+  }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--ink-soft); border-bottom: 2px solid var(--line-strong);
+  }
+  td.mono, th.mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  tr:last-child td { border-bottom: none; }
+
+  /* ---------- Quiz ---------- */
+  .quiz {
+    background: var(--warn-soft);
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line));
+    border-radius: 6px; padding: 20px 22px; margin: 20px 0;
+  }
+  .quiz .q-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--warn); margin-bottom: 8px;
+  }
+  .quiz .q-text { font-weight: 600; margin-bottom: 14px; }
+  .quiz .opts { display: flex; flex-direction: column; gap: 8px; }
+  .opt {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 15px; text-align: left; padding: 10px 14px;
+    border: 1px solid var(--line-strong); border-radius: 5px;
+    background: var(--paper-raised); color: var(--ink);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+  .opt:hover { border-color: var(--accent); transform: translateX(2px); }
+  .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .opt.correct { background: var(--good-soft); border-color: var(--good); color: var(--ink); font-weight: 600; }
+  .opt.wrong { background: color-mix(in srgb, var(--warn) 14%, var(--paper-raised)); border-color: var(--warn); }
+  .opt[disabled] { cursor: default; }
+  .opt:not(.correct):not(.wrong):disabled { opacity: 0.55; }
+
+  .reveal { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-strong); font-size: 15px; }
+  .reveal.show { display: block; }
+  .reveal b { color: var(--good); }
+
+  .explain-block {
+    background: var(--good-soft);
+    border-left: 3px solid var(--good);
+    border-radius: 0 6px 6px 0;
+    padding: 16px 20px; margin: 16px 0;
+  }
+  .explain-block .prompt {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--good); margin-bottom: 8px;
+  }
+
+  .mnemonic {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    background: var(--mono-bg); color: var(--mono-fg);
+    padding: 14px 18px; border-radius: 6px; font-size: 14px; line-height: 1.8;
+    margin: 16px 0; white-space: pre-wrap;
+  }
+
+  ul.clean { margin: 0 0 14px; padding-left: 22px; }
+  ul.clean li { margin-bottom: 6px; }
+
+  .divider { border: none; border-top: 1px solid var(--line); margin: 48px 0; }
+
+  .error-link {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; color: var(--ink-soft); background: var(--accent-soft);
+    padding: 2px 8px; border-radius: 999px; font-weight: 600;
+  }
+
+  footer {
+    margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; color: var(--ink-soft); text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+
+  <a class="back-link" href="./index.html">← 回視覺化總覽</a>
+
+  <div class="masthead">
+    <div class="kicker">iPAS AI應用規劃師初級 · 科目一 · L113</div>
+    <h1>監督、非監督、強化學習與過擬合</h1>
+    <div class="sub">
+      <span><b>W2 · 第一篇</b></span>
+      <span>·</span>
+      <span>讀 → 懂（即測）→ 解釋</span>
+      <span>·</span>
+      <span class="tag">⚠ 最大盲區 E009 E010 E016 · E003 E004 E017 E018</span>
+    </div>
+  </div>
+
+  <!-- ============ STAGE 1: 讀 ============ -->
+  <div class="stage stage-read">
+
+    <div class="stage-label"><span class="zh">① 讀</span>READ — 建立概念</div>
+
+    <p>這一篇處理你 S1 摸底的<strong class="hl-warn">最大盲區：任務／學習類型辨識</strong>（E009、E010、E016 連錯三題）。好消息是：這一類題全部共用<strong class="hl">同一條判準</strong>，把它焊死，一整族題目一起解決。</p>
+
+    <h2 class="section-title">Part 1 · 唯一判準：有沒有標籤（標準答案）</h2>
+
+    <div class="card">
+      <div class="card-title">先把這條焊死（E009 的教訓）</div>
+      <p style="margin-bottom:8px;">判斷學習類型<strong class="hl">只看一件事：資料有沒有「標籤／已知答案」</strong>。</p>
+      <p style="margin-bottom:8px;">跟「資料量多寡」<strong>無關</strong>、跟「是不是預測未來」<strong>無關</strong>——E009 就是把「預測未來股價」誤當非監督；其實歷史股價（輸入）配上後來的實際價格（答案）就是標籤，這是<strong>監督式迴歸</strong>。</p>
+      <p style="margin-bottom:0;">口訣：<strong class="hl">預測明確的值／類別 → 監督；分群／找相似／無預設答案 → 非監督。</strong></p>
+    </div>
+
+    <div class="type-grid">
+      <div class="type-card t-sup">
+        <div class="type-name">監督式 Supervised</div>
+        <div class="type-key">關鍵字：標籤／已標記／已知答案／預測某值或類別</div>
+        <div class="type-desc">有答案卷可對。分兩支：<b>分類</b>（預測類別）與<b>迴歸</b>（預測連續數值）。代表：邏輯迴歸、SVM、決策樹、隨機森林、KNN。</div>
+      </div>
+      <div class="type-card t-unsup">
+        <div class="type-name">非監督式 Unsupervised</div>
+        <div class="type-key">關鍵字：無標籤／自動分群／發掘結構／找相似</div>
+        <div class="type-desc">沒答案，自己找規律。代表：<b>叢集 Clustering（K-means）</b>、降維。E035：「依消費行為自動劃分顧客群組」就是它。</div>
+      </div>
+      <div class="type-card t-rl">
+        <div class="type-name">強化學習 Reinforcement</div>
+        <div class="type-key">關鍵字：獎勵／懲罰／試錯／行動→回饋／策略</div>
+        <div class="type-desc">邊做邊學，靠獎懲調整策略。代表：Q-Learning（Q 表）、DQN（深度網路近似 Q 值）。E014：投資系統「買賣行動＋盈虧獎勵」一眼命中。</div>
+      </div>
+      <div class="type-card t-semi">
+        <div class="type-name">半監督式 Semi-supervised</div>
+        <div class="type-key">關鍵字：少量標註 ＋ 大量未標註</div>
+        <div class="type-desc">標籤太貴，只標一小部分。E010 干擾項的正身。加碼第五個：<b>遷移學習</b>＝把舊任務（預訓練）知識搬到新任務。</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">配對題防呆（E010 的教訓）</div>
+      <p style="margin-bottom:0;">「情境與類型搭配何者<strong>正確</strong>」的配對題，<strong class="hl">兩邊都要核對</strong>：先自己判斷情境屬於什麼類型，再跟選項標的類型比對——<strong>兩邊一致才能選</strong>。E010 就是判斷出情境是監督式，卻沒發現選項把它標成「強化式」。</p>
+    </div>
+
+    <h2 class="section-title">Part 2 · 任務辨識對照表（本篇核心交付物）</h2>
+    <p>把「情境關鍵字 → 類型 → 該選的東西」一次攤開。考場上照表反射，不要現場推理：</p>
+
+    <div class="table-scroll">
+      <table>
+        <tr><th>題幹情境關鍵字</th><th>類型判定</th><th>該選什麼</th></tr>
+        <tr><td>已標記影像／已知事故紀錄 → 診斷、預測</td><td><b>監督・分類／迴歸</b></td><td>依輸出：類別→分類；數值→迴歸</td></tr>
+        <tr><td>預測房價、溫度、銷量（<b>連續數值</b>）</td><td><b>監督・迴歸</b></td><td>損失函數用 <b>MSE</b>（E016）</td></tr>
+        <tr><td>要輸出<b>機率 0~1</b>＋門檻切警示</td><td><b>監督・分類</b></td><td><b>邏輯迴歸</b>——名字有迴歸、做的是分類！（E017）</td></tr>
+        <tr><td>特徵眾多＋要穩定＋泛化＋抗過擬合</td><td><b>監督・分類</b></td><td><b>隨機森林</b>（多樹投票＝集成學習）（E018）</td></tr>
+        <tr><td>高維小樣本、要清楚決策邊界</td><td><b>監督・分類</b></td><td><b>SVM</b>（不輸出機率）</td></tr>
+        <tr><td>要可解釋的 if-else 規則</td><td><b>監督・分類</b></td><td><b>決策樹</b></td></tr>
+        <tr><td>顧客<b>自動分群</b>、無標籤、找結構</td><td><b>非監督・叢集</b></td><td><b>K-means</b>（分類題見 K-means 直接排除）</td></tr>
+        <tr><td>獎懲、試錯、行動策略最佳化</td><td><b>強化學習</b></td><td>Q-Learning／DQN</td></tr>
+        <tr><td>少量標註＋大量未標註</td><td><b>半監督</b></td><td>——（認得出名字就得分）</td></tr>
+        <tr><td>沿用預訓練模型到新的相關任務</td><td><b>遷移學習</b></td><td>——</td></tr>
+      </table>
+    </div>
+
+    <h3 class="sub-title">損失函數配對（E016：先判任務，再選函數）</h3>
+    <p>E016 的錯法：直覺 MSE 對了卻放棄改選 Hinge。正確流程是<strong class="hl">先判斷任務是迴歸還是分類</strong>，函數自然出來：</p>
+    <div class="table-scroll">
+      <table>
+        <tr><th>損失函數</th><th>配什麼任務</th><th>備註</th></tr>
+        <tr><td><b>MSE 均方誤差</b></td><td>迴歸（房價、數值）</td><td>誤差平方放大大誤差 → 對離群值敏感；想抗離群改 MAE</td></tr>
+        <tr><td><b>Cross-Entropy 交叉熵</b></td><td>分類</td><td>類別任務標配</td></tr>
+        <tr><td><b>Hinge Loss</b></td><td>SVM 分類專用</td><td>跟「迴歸房價」最不搭——E016 錯選</td></tr>
+        <tr><td><b>KL 散度</b></td><td>比較兩個機率分布</td><td>干擾項常客</td></tr>
+      </table>
+    </div>
+
+    <h2 class="section-title">Part 3 · 過擬合、欠擬合與偏差-變異權衡</h2>
+    <p>模型學太死或學太淺，都是災難。<strong class="hl">偏差-變異權衡（Bias-Variance Tradeoff）</strong>（E004）就是在兩端之間找平衡：</p>
+
+    <div class="duo">
+      <div class="duo-card under">
+        <h4>欠擬合 Underfitting</h4>
+        <div class="duo-en">高偏差 Bias ＝ 模型太簡單</div>
+        <ul>
+          <li>訓練、測試都差（根本沒學會）</li>
+          <li>像只背了目錄就去考試</li>
+          <li>解法：加大模型、加特徵</li>
+        </ul>
+      </div>
+      <div class="duo-card over">
+        <h4>過擬合 Overfitting</h4>
+        <div class="duo-en">高變異 Variance ＝ 模型太複雜</div>
+        <ul>
+          <li>訓練超好、測試很差（背答案沒學觀念）</li>
+          <li>把訓練資料的雜訊也背下來</li>
+          <li>解法：正則化、交叉驗證、更多資料</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3 class="sub-title">對抗過擬合的兩大工具</h3>
+
+    <div class="card">
+      <div class="card-title">① 正則化 Regularization（E003：L1/L2 別名對調陷阱）</div>
+      <p style="margin-bottom:8px;"><strong class="hl">L1 ＝ Lasso ＝ 絕對值 |w|</strong> → 稀疏解，把不重要的權重<strong>砍到正好 0</strong>（斷捨離，兼做特徵選擇）。</p>
+      <p style="margin-bottom:8px;"><strong class="hl">L2 ＝ Ridge ＝ 平方 w²</strong> → 全體<strong>縮小趨近 0 但不歸零</strong>（減肥）。</p>
+      <p style="margin-bottom:0;">陷阱兩式：把 Lasso 安給 L2、把「歸零」安給 L2——都是別名對調。機制一句話：正則化＝<strong>增一點偏差、換降變異</strong>，懲罰模型複雜度。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">② 交叉驗證 Cross-Validation</div>
+      <p style="margin-bottom:8px;">把資料切 K 份，輪流留一份驗證、其餘訓練（K-fold）→ 每筆資料都當過考題，評估更可靠、及早抓到過擬合。</p>
+      <p style="margin-bottom:8px;">⚠ <strong class="hl-warn">時間序列不能用普通隨機 K-fold</strong>——會拿未來預測過去。要按時間順序切分（E032 黃金原則：保留時間結構）。</p>
+      <p style="margin-bottom:0;">⚠ 交叉驗證是「評估法」，跟隱私無關——E034 曾拿它當聯邦學習的干擾項。</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">易混：過擬合 vs Data Drift（科二 s2 第37題考過）</div>
+      <p style="margin-bottom:0;"><strong class="hl-warn">過擬合</strong>＝<strong>訓練時</strong>就學太死（模型的問題）；<strong class="hl-warn">Data Drift 數據漂移</strong>＝上線後<strong>資料隨時間變了</strong>（世界的問題），模型當初學的分布不再成立。一個發生在訓練階段、一個發生在部署之後。</p>
+    </div>
+
+  </div>
+
+  <!-- ============ STAGE 2: 懂（即測）============ -->
+  <div class="stage stage-check">
+
+    <div class="stage-label"><span class="zh">② 懂</span>CHECK — 自我測驗</div>
+
+    <h3 class="sub-title">分診台：這是哪種學習？</h3>
+    <p>逐一判斷以下 8 個情境。心法：<strong class="hl">只問有沒有標籤</strong>——有→監督；沒有→非監督；獎懲試錯→強化；少量標註＋大量未標註→半監督。</p>
+
+    <div class="triage" id="triage">
+      <div class="triage-title">情境清單（點選你的判斷）</div>
+
+      <div class="triage-row" data-correct="sup">
+        <div class="triage-top">
+          <div class="triage-desc">01 · 用已標記的醫療影像訓練模型診斷疾病</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="sup">監督</button>
+            <button class="triage-btn" data-tool="unsup">非監督</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+            <button class="triage-btn" data-tool="semi">半監督</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>監督式（分類）。</b>「已標記」＝有標籤，直接命中判準。</div>
+      </div>
+
+      <div class="triage-row" data-correct="unsup">
+        <div class="triage-top">
+          <div class="triage-desc">02 · 依使用者消費行為自動劃分客群，優化行銷</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="sup">監督</button>
+            <button class="triage-btn" data-tool="unsup">非監督</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+            <button class="triage-btn" data-tool="semi">半監督</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>非監督式（叢集）。</b>「自動劃分群組」＝無標籤分群，K-means 主場（E009 正解、E035）。</div>
+      </div>
+
+      <div class="triage-row" data-correct="sup">
+        <div class="triage-top">
+          <div class="triage-desc">03 · 用歷史股價資料預測未來股價走勢</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="sup">監督</button>
+            <button class="triage-btn" data-tool="unsup">非監督</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+            <button class="triage-btn" data-tool="semi">半監督</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>監督式（迴歸）。</b>E009 的錯點：「預測未來」不等於非監督——歷史輸入配後來的實際價格就是標籤，預測連續數值＝迴歸。</div>
+      </div>
+
+      <div class="triage-row" data-correct="rl">
+        <div class="triage-top">
+          <div class="triage-desc">04 · 投資系統以買／持有／賣的行動與盈虧獎勵不斷調整策略</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="sup">監督</button>
+            <button class="triage-btn" data-tool="unsup">非監督</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+            <button class="triage-btn" data-tool="semi">半監督</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>強化學習。</b>「行動＋獎勵＋調策略」三連＝RL 招牌（E014 一眼命中的那題）。</div>
+      </div>
+
+      <div class="triage-row" data-correct="semi">
+        <div class="triage-top">
+          <div class="triage-desc">05 · 只有少量人工標註的客訴，加上大量未標註的客訴紀錄一起訓練</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="sup">監督</button>
+            <button class="triage-btn" data-tool="unsup">非監督</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+            <button class="triage-btn" data-tool="semi">半監督</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>半監督式。</b>「少量標註＋大量未標註」原句就是它的定義（E010 干擾項正身）。</div>
+      </div>
+
+      <div class="triage-row" data-correct="sup">
+        <div class="triage-top">
+          <div class="triage-desc">06 · 預測病人罹病機率（0~1），超過 0.5 就發出警示</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="sup">監督</button>
+            <button class="triage-btn" data-tool="unsup">非監督</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+            <button class="triage-btn" data-tool="semi">半監督</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>監督式（分類）。</b>再追問模型：「機率 0~1＋門檻」→ <b>邏輯迴歸</b>——名字有迴歸、實際做分類（E017 高頻陷阱）。</div>
+      </div>
+
+      <div class="triage-row" data-correct="unsup">
+        <div class="triage-top">
+          <div class="triage-desc">07 · 從無標籤的商品瀏覽紀錄中發掘潛在的商品關聯結構</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="sup">監督</button>
+            <button class="triage-btn" data-tool="unsup">非監督</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+            <button class="triage-btn" data-tool="semi">半監督</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>非監督式。</b>「無標籤＋發掘結構」雙關鍵字。</div>
+      </div>
+
+      <div class="triage-row" data-correct="rl">
+        <div class="triage-top">
+          <div class="triage-desc">08 · 掃地機器人透過碰撞懲罰與清潔完成獎勵，試錯學出最佳路線</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="sup">監督</button>
+            <button class="triage-btn" data-tool="unsup">非監督</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+            <button class="triage-btn" data-tool="semi">半監督</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>強化學習。</b>「獎懲＋試錯」。代表演算法 Q-Learning：Q 表記「狀態→行動→獎勵」；高維爆表就換 DQN 用神經網路近似（E015）。</div>
+      </div>
+
+      <div class="triage-summary" id="triageSummary">答對 <b id="triage-score">0</b> / <b>8</b></div>
+      <button class="triage-reset" id="triageReset">重新分診</button>
+    </div>
+
+    <hr class="divider">
+
+    <div class="quiz" data-answer="B">
+      <div class="q-label">自測 1 / 4</div>
+      <div class="q-text">下列哪類問題最適合用「非監督式學習」處理？（E009 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. 用已標記的醫療影像診斷疾病</button>
+        <button class="opt" data-key="B">B. 依使用者行為把顧客分群以優化行銷</button>
+        <button class="opt" data-key="C">C. 用歷史股價預測未來股價</button>
+      </div>
+      <div class="reveal">✅ <b>正解 B。</b>判準只有一條：有沒有標籤。A「已標記」＝監督；C 歷史配實際價格＝監督迴歸（「預測未來」不是非監督的訊號！）；B「分群、無預設答案」＝非監督。</div>
+    </div>
+
+    <div class="quiz" data-answer="A">
+      <div class="q-label">自測 2 / 4</div>
+      <div class="q-text">任務為「預測房價」，應選哪種損失函數？（E016 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. MSE 均方誤差</button>
+        <button class="opt" data-key="B">B. Cross-Entropy 交叉熵</button>
+        <button class="opt" data-key="C">C. Hinge Loss</button>
+        <button class="opt" data-key="D">D. KL 散度</button>
+      </div>
+      <div class="reveal">✅ <b>正解 A。</b>流程：先判任務——房價＝連續數值＝<strong>迴歸</strong>→ MSE。交叉熵配分類、Hinge 配 SVM 分類、KL 比較分布。E016 當時直覺 MSE 對了卻改掉——這也是 P1 老毛病：直覺對就別推翻。</div>
+    </div>
+
+    <div class="quiz" data-answer="C">
+      <div class="q-label">自測 3 / 4</div>
+      <div class="q-text">關於 L1、L2 正則化，下列敘述何者正確？（E003 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. L2 又稱為 Lasso</button>
+        <button class="opt" data-key="B">B. L2 比 L1 更會把權重砍到正好為零</button>
+        <button class="opt" data-key="C">C. L1 透過減少權重絕對值控制模型複雜度</button>
+      </div>
+      <div class="reveal">✅ <b>正解 C。</b>對照：L1＝Lasso＝絕對值＝<strong>砍到正好 0</strong>（稀疏、斷捨離）；L2＝Ridge＝平方＝<strong>縮小但不歸零</strong>（減肥）。A 是別名對調陷阱、B 把 L1 的歸零特性安給 L2——兩個都是本卷考過的原裝陷阱。</div>
+    </div>
+
+    <div class="quiz" data-answer="D">
+      <div class="q-label">自測 4 / 4</div>
+      <div class="q-text">違約風險預測：特徵眾多、要求穩定性與泛化能力，最適合哪種模型？（E018 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. 邏輯迴歸</button>
+        <button class="opt" data-key="B">B. SVM</button>
+        <button class="opt" data-key="C">C. 決策樹</button>
+        <button class="opt" data-key="D">D. 隨機森林</button>
+      </div>
+      <div class="reveal">✅ <b>正解 D。</b>「特徵多＋穩定＋泛化＋抗過擬合」是隨機森林的招牌關鍵字：多棵樹投票（集成學習）誤差互相抵消，每棵樹隨機取部分特徵所以擅長高維。要機率→邏輯迴歸；高維小樣本邊界→SVM；可解釋規則→決策樹。</div>
+    </div>
+
+  </div>
+
+  <!-- ============ STAGE 3: 解釋 ============ -->
+  <div class="stage stage-explain">
+
+    <div class="stage-label"><span class="zh">③ 解釋</span>EXPLAIN — 用自己的話講一次</div>
+    <p>蓋住上面內容，把下面每一題講出聲、講完整——卡住的地方，就是還沒真懂的地方。</p>
+
+    <div class="explain-block">
+      <div class="prompt">請你講講看</div>
+      <ul class="clean">
+        <li>判斷學習類型的唯一判準是什麼？「預測未來」為什麼不是非監督的訊號？</li>
+        <li>四（＋一）種學習類型各自的招牌關鍵字是什麼？各舉一個代表演算法。</li>
+        <li>「預測罹病機率 0~1、以 0.5 切警示」該用什麼模型？它名字裡的陷阱是什麼？</li>
+        <li>欠擬合和過擬合分別對應高偏差還是高變異？各自的「訓練 vs 測試」表現長什麼樣？</li>
+        <li>L1 和 L2 正則化的別名、公式形狀、對權重的效果，各一句話講清楚。</li>
+        <li>交叉驗證在做什麼？為什麼時間序列資料不能用普通隨機 K-fold？</li>
+        <li>過擬合跟 Data Drift 差在哪？（提示：一個在訓練階段、一個在部署之後）</li>
+      </ul>
+    </div>
+
+    <h3 class="sub-title">收尾記憶鉤子</h3>
+    <div class="mnemonic">唯一判準：有標籤→監督（類別=分類／數值=迴歸）；無標籤→非監督（分群）
+　獎懲試錯→強化；少量標註+大量未標註→半監督；舊知識搬新任務→遷移
+　★「預測未來」≠非監督；資料量多寡與判準無關（E009）
+　★ 配對題「情境＋類型」兩邊都核對，一致才選（E010）
+
+損失函數：先判任務→迴歸=MSE／分類=交叉熵／SVM=Hinge／比分布=KL（E016）
+模型選擇：要機率=邏輯迴歸（名迴歸實分類！E017）／高維小樣本邊界=SVM
+　可解釋規則=決策樹／特徵多+穩定+泛化=隨機森林（多樹投票，E018）
+
+偏差高=太簡單=欠擬合；變異高=太複雜=過擬合（E004）
+　正則化=增偏差換降變異：L1=Lasso=|w|=砍到0（稀疏）；L2=Ridge=w²=縮小不歸零（E003）
+　交叉驗證=K份輪流當考題；時間序列要按時間切、不可隨機打散（E032）
+　過擬合=訓練時學太死 ≠ Data Drift=上線後資料變了</div>
+
+    <p style="margin-top:20px;">做完這三階段，回 <code>study/error-log.md</code> 把 E003、E004、E009、E010、E016、E017、E018、E035 各標一輪 R1。自測 2 的 E016 是 P1「直覺對卻改掉」重災區，留意自己的第一直覺。</p>
+
+  </div>
+
+  <footer>iPAS AI應用規劃師初級 · W2 視覺化三階段學習 · L113 監督／非監督／強化學習與過擬合</footer>
+
+</div>
+
+<script>
+(function () {
+  // ---- Quiz interaction ----
+  document.querySelectorAll('.quiz').forEach(function (quiz) {
+    var answer = quiz.getAttribute('data-answer');
+    var reveal = quiz.querySelector('.reveal');
+    var opts = quiz.querySelectorAll('.opt');
+    opts.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (quiz.classList.contains('answered')) return;
+        quiz.classList.add('answered');
+        opts.forEach(function (o) {
+          o.disabled = true;
+          if (o.getAttribute('data-key') === answer) o.classList.add('correct');
+          else if (o === btn) o.classList.add('wrong');
+        });
+        reveal.classList.add('show');
+      });
+    });
+  });
+
+  // ---- Triage: which learning type ----
+  var triage = document.getElementById('triage');
+  var rows = triage.querySelectorAll('.triage-row');
+
+  function updateScore() {
+    var score = 0;
+    rows.forEach(function (row) {
+      if (row.getAttribute('data-result') === 'correct') score++;
+    });
+    document.getElementById('triage-score').textContent = score;
+  }
+
+  rows.forEach(function (row) {
+    var correct = row.getAttribute('data-correct');
+    var buttons = row.querySelectorAll('.triage-btn');
+    var why = row.querySelector('.triage-why');
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (row.getAttribute('data-result')) return;
+        var tool = btn.getAttribute('data-tool');
+        var isCorrect = (tool === correct);
+        row.setAttribute('data-result', isCorrect ? 'correct' : 'wrong');
+        buttons.forEach(function (b) {
+          b.disabled = true;
+          if (b === btn) b.classList.add(isCorrect ? 'chosen-correct' : 'chosen-wrong');
+          else if (b.getAttribute('data-tool') === correct) b.classList.add('show-correct');
+        });
+        why.classList.add('show');
+        updateScore();
+      });
+    });
+  });
+
+  document.getElementById('triageReset').addEventListener('click', function () {
+    rows.forEach(function (row) {
+      row.removeAttribute('data-result');
+      row.querySelectorAll('.triage-btn').forEach(function (b) {
+        b.disabled = false;
+        b.classList.remove('chosen-correct', 'chosen-wrong', 'show-correct');
+      });
+      row.querySelector('.triage-why').classList.remove('show');
+    });
+    updateScore();
+  });
+})();
+</script>
