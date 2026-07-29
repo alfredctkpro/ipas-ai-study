@@ -1,0 +1,741 @@
+<title>L114｜深度學習、生成式 vs 鑑別式與 XAI</title>
+<style>
+  :root {
+    --paper: #efece4;
+    --paper-raised: #f7f5ee;
+    --ink: #1c2b33;
+    --ink-soft: #4a5a61;
+    --accent: #2b5d74;
+    --accent-soft: #e4ecee;
+    --warn: #b8622c;
+    --warn-soft: #f3e3d5;
+    --good: #4b7a52;
+    --good-soft: #e3ebe1;
+    --line: #cdc6b4;
+    --line-strong: #a89f89;
+    --mono-bg: #22333c;
+    --mono-fg: #d8e4e6;
+    --shadow: 0 1px 2px rgba(28,43,51,0.06), 0 4px 16px rgba(28,43,51,0.05);
+    /* family semantic colors */
+    --disc: #2b5d74;  --disc-soft: #e4ecee;  /* 判別式 */
+    --gen: #a06a35;   --gen-soft: #efe1cf;   /* 生成式 */
+    --clu: #4b7a52;   --clu-soft: #e3ebe1;   /* 分群 */
+    --rl: #6b7b80;    --rl-soft: #e4e8e8;    /* 強化 */
+  }
+
+  :root[data-theme="dark"] {
+    --paper: #171e22;
+    --paper-raised: #1f282d;
+    --ink: #e6e2d6;
+    --ink-soft: #a3aeae;
+    --accent: #7fb6cc;
+    --accent-soft: #223138;
+    --warn: #e39a67;
+    --warn-soft: #34281f;
+    --good: #8fbf95;
+    --good-soft: #223227;
+    --line: #38423f;
+    --line-strong: #4d5852;
+    --mono-bg: #0e1518;
+    --mono-fg: #cfe3e6;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.25);
+    --disc: #7fb6cc;  --disc-soft: #223138;
+    --gen: #d6a463;   --gen-soft: #3a2f1e;
+    --clu: #8fbf95;   --clu-soft: #223227;
+    --rl: #8a9a9a;    --rl-soft: #26302f;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #171e22;
+      --paper-raised: #1f282d;
+      --ink: #e6e2d6;
+      --ink-soft: #a3aeae;
+      --accent: #7fb6cc;
+      --accent-soft: #223138;
+      --warn: #e39a67;
+      --warn-soft: #34281f;
+      --good: #8fbf95;
+      --good-soft: #223227;
+      --line: #38423f;
+      --line-strong: #4d5852;
+      --mono-bg: #0e1518;
+      --mono-fg: #cfe3e6;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 20px rgba(0,0,0,0.25);
+      --disc: #7fb6cc;  --disc-soft: #223138;
+      --gen: #d6a463;   --gen-soft: #3a2f1e;
+      --clu: #8fbf95;   --clu-soft: #223227;
+      --rl: #8a9a9a;    --rl-soft: #26302f;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: Georgia, "Iowan Old Style", "Noto Serif TC", "PingFang TC", serif;
+    font-size: 17px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent); color: var(--paper-raised); }
+
+  .wrap { max-width: 780px; margin: 0 auto; padding: 56px 24px 120px; }
+
+  .back-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; font-weight: 600; color: var(--ink-soft);
+    text-decoration: none; margin-bottom: 20px;
+  }
+  .back-link:hover { color: var(--accent); }
+
+  .masthead { margin-bottom: 48px; padding-bottom: 28px; border-bottom: 2px solid var(--ink); }
+  .kicker {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 10px;
+  }
+  h1 {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: clamp(28px, 5vw, 38px); font-weight: 700; line-height: 1.25;
+    margin: 0 0 12px; text-wrap: balance; letter-spacing: -0.01em;
+  }
+  .sub {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 15px; color: var(--ink-soft);
+    display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center;
+  }
+  .sub b { color: var(--ink); font-weight: 600; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 3px;
+    background: var(--warn-soft); color: var(--warn);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+  }
+
+  .stage {
+    position: relative;
+    padding: 4px 0 8px 28px;
+    margin-bottom: 8px;
+    border-left: 3px solid var(--line-strong);
+  }
+  .stage.stage-read { border-left-color: var(--accent); }
+  .stage.stage-check { border-left-color: var(--warn); }
+  .stage.stage-explain { border-left-color: var(--good); }
+
+  .stage-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+    margin: 40px 0 4px; display: flex; align-items: baseline; gap: 9px;
+  }
+  .stage-read .stage-label { color: var(--accent); }
+  .stage-check .stage-label { color: var(--warn); }
+  .stage-explain .stage-label { color: var(--good); }
+  .stage-label .zh {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 20px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink);
+  }
+
+  h2.section-title {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 23px; font-weight: 700; margin: 30px 0 12px; text-wrap: balance;
+  }
+  h3.sub-title {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 18px; font-weight: 700; margin: 26px 0 10px; color: var(--ink);
+  }
+
+  p { margin: 0 0 14px; max-width: 66ch; }
+  .stage p, .stage ul, .stage .card, .stage figure { max-width: 66ch; }
+
+  strong.hl { color: var(--accent); font-weight: 700; }
+  strong.hl-warn { color: var(--warn); font-weight: 700; }
+  strong.hl-gen { color: var(--gen); font-weight: 700; }
+  strong.hl-disc { color: var(--disc); font-weight: 700; }
+
+  code, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+  .card {
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 20px;
+    margin: 16px 0;
+    box-shadow: var(--shadow);
+  }
+  .card > *:last-child { margin-bottom: 0; }
+  .card-title {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-soft); margin-bottom: 10px;
+  }
+
+  /* ---------- duo (判別 vs 生成) ---------- */
+  .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 18px 0; }
+  @media (max-width: 560px) { .duo { grid-template-columns: 1fr; } }
+  .duo-card { border-radius: 8px; padding: 18px 20px; border: 1px solid var(--line); }
+  .duo-card.disc { background: var(--disc-soft); border-color: color-mix(in srgb, var(--disc) 40%, var(--line)); }
+  .duo-card.gen  { background: var(--gen-soft);  border-color: color-mix(in srgb, var(--gen) 40%, var(--line)); }
+  .duo-card h4 {
+    font-family: Georgia, "Noto Serif TC", serif;
+    font-size: 17px; font-weight: 700; margin: 0 0 4px;
+  }
+  .duo-card.disc h4 { color: var(--disc); }
+  .duo-card.gen h4 { color: var(--gen); }
+  .duo-card .duo-en {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; color: var(--ink-soft); margin-bottom: 10px;
+  }
+  .duo-card ul {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13.5px; margin: 0; padding-left: 18px; line-height: 1.7;
+  }
+
+  /* ---------- LIME 拆全名 ---------- */
+  .lime-break { display: flex; flex-direction: column; gap: 8px; margin: 18px 0; }
+  .lime-part {
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    background: var(--paper-raised);
+    border: 1px solid var(--line); border-left: 3px solid var(--good);
+    border-radius: 0 6px 6px 0;
+    padding: 10px 16px;
+    box-shadow: var(--shadow);
+  }
+  .lime-part .en {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 14px; font-weight: 700; color: var(--good); min-width: 220px;
+  }
+  .lime-part .zh {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13.5px; color: var(--ink-soft);
+  }
+
+  /* ---------- triage (interactive) ---------- */
+  .triage {
+    margin: 22px 0;
+    background: var(--paper-raised);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 22px;
+    box-shadow: var(--shadow);
+  }
+  .triage-title {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--ink-soft); margin-bottom: 14px;
+  }
+  .triage-row { padding: 12px 4px; border-bottom: 1px solid var(--line); }
+  .triage-row:last-of-type { border-bottom: none; }
+  .triage-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .triage-desc {
+    flex: 1; min-width: 220px;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14.5px;
+  }
+  .triage-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+  .triage-btn {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; font-weight: 600;
+    padding: 7px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 5px;
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .triage-btn:hover { border-color: var(--accent); }
+  .triage-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .triage-btn.chosen-correct { background: var(--good-soft); border-color: var(--good); color: var(--good); }
+  .triage-btn.chosen-wrong { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+  .triage-btn.show-correct { border-color: var(--good); color: var(--good); }
+  .triage-why {
+    display: none;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; color: var(--ink-soft);
+    margin-top: 8px; padding-left: 4px;
+  }
+  .triage-why.show { display: block; }
+  .triage-why b { color: var(--ink); }
+  .triage-summary {
+    margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line-strong);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14px; color: var(--ink-soft);
+  }
+  .triage-summary b { color: var(--ink); font-family: "SF Mono", Menlo, Consolas, monospace; }
+  .triage-reset {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; font-weight: 600;
+    color: var(--ink-soft);
+    background: none; border: 1px solid var(--line-strong); border-radius: 5px;
+    padding: 4px 10px; cursor: pointer; margin-top: 12px;
+  }
+  .triage-reset:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ---------- Table ---------- */
+  .table-scroll { overflow-x: auto; margin: 16px 0; }
+  table {
+    border-collapse: collapse; width: 100%;
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 14.5px; min-width: 480px;
+  }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    color: var(--ink-soft); border-bottom: 2px solid var(--line-strong);
+  }
+  td.mono, th.mono { font-family: "SF Mono", Menlo, Consolas, monospace; }
+  tr:last-child td { border-bottom: none; }
+
+  /* ---------- Quiz ---------- */
+  .quiz {
+    background: var(--warn-soft);
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line));
+    border-radius: 6px; padding: 20px 22px; margin: 20px 0;
+  }
+  .quiz .q-label {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    color: var(--warn); margin-bottom: 8px;
+  }
+  .quiz .q-text { font-weight: 600; margin-bottom: 14px; }
+  .quiz .opts { display: flex; flex-direction: column; gap: 8px; }
+  .opt {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 15px; text-align: left; padding: 10px 14px;
+    border: 1px solid var(--line-strong); border-radius: 5px;
+    background: var(--paper-raised); color: var(--ink);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+  }
+  .opt:hover { border-color: var(--accent); transform: translateX(2px); }
+  .opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .opt.correct { background: var(--good-soft); border-color: var(--good); color: var(--ink); font-weight: 600; }
+  .opt.wrong { background: color-mix(in srgb, var(--warn) 14%, var(--paper-raised)); border-color: var(--warn); }
+  .opt[disabled] { cursor: default; }
+  .opt:not(.correct):not(.wrong):disabled { opacity: 0.55; }
+
+  .reveal { display: none; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-strong); font-size: 15px; }
+  .reveal.show { display: block; }
+  .reveal b { color: var(--good); }
+
+  .explain-block {
+    background: var(--good-soft);
+    border-left: 3px solid var(--good);
+    border-radius: 0 6px 6px 0;
+    padding: 16px 20px; margin: 16px 0;
+  }
+  .explain-block .prompt {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--good); margin-bottom: 8px;
+  }
+
+  .mnemonic {
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    background: var(--mono-bg); color: var(--mono-fg);
+    padding: 14px 18px; border-radius: 6px; font-size: 14px; line-height: 1.8;
+    margin: 16px 0; white-space: pre-wrap;
+  }
+
+  ul.clean { margin: 0 0 14px; padding-left: 22px; }
+  ul.clean li { margin-bottom: 6px; }
+
+  .divider { border: none; border-top: 1px solid var(--line); margin: 48px 0; }
+
+  .error-link {
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 12.5px; color: var(--ink-soft); background: var(--accent-soft);
+    padding: 2px 8px; border-radius: 999px; font-weight: 600;
+  }
+
+  footer {
+    margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--line);
+    font-family: "Helvetica Neue", "PingFang TC", Arial, sans-serif;
+    font-size: 13px; color: var(--ink-soft); text-align: center;
+  }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+
+  <a class="back-link" href="./index.html">← 回視覺化總覽</a>
+
+  <div class="masthead">
+    <div class="kicker">iPAS AI應用規劃師初級 · 科目一 · L114</div>
+    <h1>深度學習、生成式 vs 鑑別式與 XAI</h1>
+    <div class="sub">
+      <span><b>W2 · 第二篇</b></span>
+      <span>·</span>
+      <span>讀 → 懂（即測）→ 解釋</span>
+      <span>·</span>
+      <span class="tag">⚠ E005 E006 E013 E026 E037</span>
+    </div>
+  </div>
+
+  <!-- ============ STAGE 1: 讀 ============ -->
+  <div class="stage stage-read">
+
+    <div class="stage-label"><span class="zh">① 讀</span>READ — 建立概念</div>
+
+    <p>這一篇把 L114 的三塊骨幹接起來：<strong class="hl">深度學習家族</strong>（CNN／RNN 各管什麼、卡在哪）、考試骨幹二分法<strong class="hl">生成式 vs 鑑別式</strong>（E005），以及高風險應用的必需品 <strong class="hl">XAI 可解釋 AI</strong>（E026）。第三篇的 Transformer／LLM 就是從這裡長出來的。</p>
+
+    <h2 class="section-title">Part 1 · 深度學習家族：誰管什麼、卡在哪</h2>
+    <p><strong class="hl">深度學習</strong>＝多層神經網路，一層一層自動抽特徵（淺層抓邊緣、深層抓語意），不用人工設計特徵。考試最愛考「哪種資料配哪種網路」＋「各自的招牌弱點」：</p>
+
+    <div class="table-scroll">
+      <table>
+        <tr><th>網路</th><th>管什麼資料</th><th>招牌特性／弱點</th></tr>
+        <tr><td><b>CNN</b> 卷積神經網路</td><td>影像、空間資料</td><td>卷積核掃局部特徵（邊緣→紋理→物件），參數共享</td></tr>
+        <tr><td><b>RNN</b> 循環神經網路</td><td>序列（時間、文字）</td><td>有記憶、可變長度、抓時間依賴；<b>弱點＝長序列梯度消失</b>（E013）</td></tr>
+        <tr><td><b>LSTM／GRU</b></td><td>序列</td><td>加「閘門」改善 RNN 記不住太久以前的問題</td></tr>
+        <tr><td><b>Transformer</b></td><td>序列（LLM 骨架）</td><td>自注意力平行處理；弱點＝n² 瓶頸（見第三篇）</td></tr>
+      </table>
+    </div>
+
+    <p><span class="error-link">E013</span> 的解法值得複用：選項把 RNN 的<strong>強項</strong>（可變長度、時間依賴）說成「無法／只能」——絕對化字眼直接排除，剩下的「長序列梯度消失」才是真實弱點。</p>
+
+    <div class="card">
+      <div class="card-title">梯度消失／爆炸 → 反射 ReLU（E037／47題）</div>
+      <p style="margin-bottom:8px;">元凶：舊啟動函數 <strong class="hl-warn">Sigmoid／Tanh</strong> 在兩端把梯度壓到近 0，層數一深、梯度一路衰減到消失。</p>
+      <p style="margin-bottom:8px;">首選解：<strong class="hl">ReLU</strong>（正區間梯度恆為 1，梯度傳得動）。其他：Batch Normalization、殘差連接 ResNet、梯度裁剪（對付爆炸）。</p>
+      <p style="margin-bottom:0;">⚠ 干擾項辨析：<b>資料增強</b>（旋轉／翻轉）＝防過擬合，跟梯度無關；「減少樣本量」幾乎必錯；標準化助收斂但非專治梯度。</p>
+    </div>
+
+    <h2 class="section-title">Part 2 · 生成式 vs 鑑別式：考試骨幹二分法</h2>
+    <p>同樣是「認貓」：<strong class="hl-disc">鑑別式</strong>只學「貓跟狗<strong>差在哪</strong>」（畫一條邊界就好）；<strong class="hl-gen">生成式</strong>學「貓<strong>長什麼樣子</strong>」（整個分布都學起來）——所以學會了還能<strong>畫出一隻新的貓</strong>。</p>
+
+    <div class="duo">
+      <div class="duo-card disc">
+        <h4>鑑別式（判別式）Discriminative</h4>
+        <div class="duo-en">學「邊界」——特徵與標籤的關係 P(y|x)</div>
+        <ul>
+          <li>只回答「這是哪一類」</li>
+          <li>代表：邏輯迴歸、SVM、決策樹、隨機森林</li>
+          <li>題眼關鍵字：「學邊界／區分／特徵與標籤的關係」</li>
+        </ul>
+      </div>
+      <div class="duo-card gen">
+        <h4>生成式 Generative</h4>
+        <div class="duo-en">學「分布」——資料整體長相與條件關係</div>
+        <ul>
+          <li>學會分布 → 能「生」出新樣本</li>
+          <li>代表：Naive Bayes、VAE、GAN、擴散模型、LLM</li>
+          <li>題眼關鍵字：「建構分布／條件關係／貝氏／生成」</li>
+        </ul>
+      </div>
+    </div>
+
+    <p><span class="error-link">E005</span> 考的正是這條線：Naive Bayes「建構整體分布＋條件關係推斷」→ 歸<strong class="hl-gen">生成式</strong>。判斷法四句：「建構分布／貝氏」→生成式；「學邊界」→鑑別式；「相似性／群組」→分群；「獎懲／試錯」→強化學習。這四大家族是本卷愛用的題型（E006 同款：「語境／文字」→語言模型）。</p>
+
+    <h3 class="sub-title">生成式代表模型（認得出名字＋一句原理）</h3>
+    <div class="table-scroll">
+      <table>
+        <tr><th>模型</th><th>一句原理</th><th>記憶鉤</th></tr>
+        <tr><td><b>GAN</b> 生成對抗網路</td><td>生成器造假 vs 判別器抓假，互相對抗越練越強</td><td>偽鈔犯 vs 警察</td></tr>
+        <tr><td><b>VAE</b> 變分自編碼器</td><td>編碼器壓縮成潛在空間＋解碼器重建還原</td><td>壓縮再還原，中間學到精華</td></tr>
+        <tr><td><b>擴散模型</b> Diffusion</td><td>把圖逐步加噪成雜訊，再學會一步步去噪還原</td><td>Midjourney／Stable Diffusion 底層</td></tr>
+        <tr><td><b>LLM</b></td><td>預測下一個詞的生成式語言模型</td><td>見第三篇</td></tr>
+      </table>
+    </div>
+
+    <h2 class="section-title">Part 3 · XAI 可解釋 AI 與 LIME</h2>
+    <p>深度模型是<strong class="hl-warn">黑箱</strong>：準，但說不出為什麼。醫療、金融、司法這些高風險領域，「說不出理由」就沒人敢用——<strong class="hl">XAI（Explainable AI）</strong>的核心價值就是打開黑箱、讓決策依據能被理解，進而建立<strong class="hl">信任</strong>（可信賴 AI 的支柱之一）。</p>
+
+    <div class="card">
+      <div class="card-title">送分反射（E026 併 30 題）</div>
+      <p style="margin-bottom:0;">XAI 是「<strong>解釋</strong>」，不改變模型行為——看到「XAI ＋ 提升準確度／省成本／提效率」的選項，<strong class="hl-warn">直接判錯</strong>。那些都是干擾項慣用的「附帶好處」。</p>
+    </div>
+
+    <h3 class="sub-title">LIME：拆全名就是答案（E026 ✨拆全名法）</h3>
+    <div class="lime-break">
+      <div class="lime-part"><span class="en">L — Local</span><span class="zh">局部 → 解釋「單一樣本」的那一次預測，不是解釋整個模型</span></div>
+      <div class="lime-part"><span class="en">I — Interpretable</span><span class="zh">可解釋 → 目的是解釋，不是提升準確度（排掉「提升準確度」選項）</span></div>
+      <div class="lime-part"><span class="en">M — Model-agnostic</span><span class="zh">與模型無關 → 不替換、不改動原模型，任何黑箱都能套（排掉「轉成可解釋模型替代」選項）</span></div>
+      <div class="lime-part"><span class="en">E — Explanations</span><span class="zh">怎麼做：在該筆樣本附近微調輸入、看預測怎麼變，用簡單模型局部近似</span></div>
+    </div>
+
+    <p>常搭配出現的兄弟：<strong class="hl">SHAP</strong>——同樣解釋單筆預測，算的是每個特徵的<strong>貢獻度</strong>。兩者常一起當選項，都屬「局部解釋工具」。</p>
+
+  </div>
+
+  <!-- ============ STAGE 2: 懂（即測）============ -->
+  <div class="stage stage-check">
+
+    <div class="stage-label"><span class="zh">② 懂</span>CHECK — 自我測驗</div>
+
+    <h3 class="sub-title">分診台：四大家族，這段描述是誰？</h3>
+    <p>本卷最愛的題型：給一段模型特性描述，問歸哪一類。判斷法：<strong class="hl-gen">分布／貝氏／生成</strong>→生成式；<strong class="hl-disc">邊界／區分</strong>→鑑別式；<strong>相似性／群組</strong>→分群；<strong>獎懲／試錯</strong>→強化。</p>
+
+    <div class="triage" id="triage">
+      <div class="triage-title">描述清單（點選你的判斷）</div>
+
+      <div class="triage-row" data-correct="disc">
+        <div class="triage-top">
+          <div class="triage-desc">01 · 學習特徵與標籤之間的邊界關係，直接區分類別（如邏輯迴歸、SVM）</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="disc">鑑別式</button>
+            <button class="triage-btn" data-tool="gen">生成式</button>
+            <button class="triage-btn" data-tool="clu">分群</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>鑑別式。</b>「學邊界／區分」＝鑑別式的題眼原句（E005 選項 A）。</div>
+      </div>
+
+      <div class="triage-row" data-correct="gen">
+        <div class="triage-top">
+          <div class="triage-desc">02 · 建構資料的整體分布與條件關係，以貝氏定理推斷類別（Naive Bayes）</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="disc">鑑別式</button>
+            <button class="triage-btn" data-tool="gen">生成式</button>
+            <button class="triage-btn" data-tool="clu">分群</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>生成式。</b>「建構分布＋條件關係＋貝氏」三連＝生成式（E005 正解）。Naive＝假設特徵互相獨立的「天真」假設。</div>
+      </div>
+
+      <div class="triage-row" data-correct="clu">
+        <div class="triage-top">
+          <div class="triage-desc">03 · 不用標籤，依資料相似性自動把樣本劃分成群組（K-means）</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="disc">鑑別式</button>
+            <button class="triage-btn" data-tool="gen">生成式</button>
+            <button class="triage-btn" data-tool="clu">分群</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>分群（非監督）。</b>「相似性＋群組＋無標籤」。K-means 出現在分類題就直接排除。</div>
+      </div>
+
+      <div class="triage-row" data-correct="gen">
+        <div class="triage-top">
+          <div class="triage-desc">04 · 生成器負責造出擬真樣本，判別器負責抓出假樣本，兩者對抗訓練</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="disc">鑑別式</button>
+            <button class="triage-btn" data-tool="gen">生成式</button>
+            <button class="triage-btn" data-tool="clu">分群</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>生成式（GAN）。</b>陷阱提醒：GAN <b>內部有</b>一個「判別器」元件，但 GAN 整體是生成式模型——別被元件名帶走。</div>
+      </div>
+
+      <div class="triage-row" data-correct="rl">
+        <div class="triage-top">
+          <div class="triage-desc">05 · 透過行動、獎勵與懲罰不斷試錯，優化長期決策策略（Q-Learning）</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="disc">鑑別式</button>
+            <button class="triage-btn" data-tool="gen">生成式</button>
+            <button class="triage-btn" data-tool="clu">分群</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>強化學習。</b>「獎懲＋試錯＋策略」。</div>
+      </div>
+
+      <div class="triage-row" data-correct="gen">
+        <div class="triage-top">
+          <div class="triage-desc">06 · 先把資料壓縮到潛在空間，再由解碼器重建還原，學到精華表示（VAE）</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="disc">鑑別式</button>
+            <button class="triage-btn" data-tool="gen">生成式</button>
+            <button class="triage-btn" data-tool="clu">分群</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>生成式（VAE）。</b>編碼器壓縮＋解碼器重建＝自編碼器架構；VAE 能從潛在空間「生」新樣本，歸生成式。</div>
+      </div>
+
+      <div class="triage-row" data-correct="disc">
+        <div class="triage-top">
+          <div class="triage-desc">07 · 用一連串 if-else 規則切分特徵空間，把樣本歸到已知類別（決策樹）</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="disc">鑑別式</button>
+            <button class="triage-btn" data-tool="gen">生成式</button>
+            <button class="triage-btn" data-tool="clu">分群</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>鑑別式。</b>切分特徵空間＝畫邊界，歸到「已知類別」＝有標籤的監督分類。</div>
+      </div>
+
+      <div class="triage-row" data-correct="gen">
+        <div class="triage-top">
+          <div class="triage-desc">08 · 把影像逐步加噪成純雜訊，再學會一步步去噪、還原出全新影像（Diffusion）</div>
+          <div class="triage-buttons">
+            <button class="triage-btn" data-tool="disc">鑑別式</button>
+            <button class="triage-btn" data-tool="gen">生成式</button>
+            <button class="triage-btn" data-tool="clu">分群</button>
+            <button class="triage-btn" data-tool="rl">強化</button>
+          </div>
+        </div>
+        <div class="triage-why"><b>生成式（擴散模型）。</b>「產生全新影像」＝生成式鐵證。Midjourney／Stable Diffusion 的底層。</div>
+      </div>
+
+      <div class="triage-summary" id="triageSummary">答對 <b id="triage-score">0</b> / <b>8</b></div>
+      <button class="triage-reset" id="triageReset">重新分診</button>
+    </div>
+
+    <hr class="divider">
+
+    <div class="quiz" data-answer="A">
+      <div class="q-label">自測 1 / 4</div>
+      <div class="q-text">XAI 領域中，LIME 方法最核心的應用目的是？（E026 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. 解釋單一樣本（局部預測）的黑箱決策</button>
+        <button class="opt" data-key="B">B. 提升黑箱模型的整體準確度</button>
+        <button class="opt" data-key="C">C. 把黑箱模型轉換成完全可解釋的模型加以替代</button>
+      </div>
+      <div class="reveal">✅ <b>正解 A。</b>拆全名：<b>L</b>ocal（局部→單一樣本）、<b>I</b>nterpretable（解釋→排 B 的「提升準確度」）、<b>M</b>odel-agnostic（不替換→排 C）。XAI 是解釋、不改變準確度——這條反射能殺掉一整族干擾項。</div>
+    </div>
+
+    <div class="quiz" data-answer="B">
+      <div class="q-label">自測 2 / 4</div>
+      <div class="q-text">用 RNN 建立長期氣候預測模型，下列何者最符合 RNN 的實際挑戰？（E013 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. 無法處理可變長度的輸入序列</button>
+        <button class="opt" data-key="B">B. 長序列訓練時發生梯度消失，記不住太久以前的資訊</button>
+        <button class="opt" data-key="C">C. 完全無法捕捉時間依賴關係</button>
+        <button class="opt" data-key="D">D. 只能做分類，不能做時序預測</button>
+      </div>
+      <div class="reveal">✅ <b>正解 B。</b>A／C／D 把 RNN 的<strong>強項</strong>（可變長度、時間依賴、時序預測）說成「無法／只能」——絕對化字眼直接排除。真實弱點＝長序列梯度消失，改良方向：LSTM／GRU／Transformer。</div>
+    </div>
+
+    <div class="quiz" data-answer="C">
+      <div class="q-label">自測 3 / 4</div>
+      <div class="q-text">深層神經網路訓練出現梯度消失，首選的改善做法是？（E037／47題 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. 對訓練影像做隨機旋轉、翻轉等資料增強</button>
+        <button class="opt" data-key="B">B. 減少訓練樣本數量，降低計算負擔</button>
+        <button class="opt" data-key="C">C. 把啟動函數換成 ReLU 或其變體</button>
+      </div>
+      <div class="reveal">✅ <b>正解 C。</b>元凶是 Sigmoid／Tanh 兩端把梯度壓到近 0；ReLU 正區間梯度恆為 1，直接改善傳播。A 資料增強是防<strong>過擬合</strong>（跟梯度無關）、B「減少樣本」幾乎永遠是錯誤選項。反射：看到「梯度消失／爆炸」→ ReLU（其他解：BatchNorm、殘差連接、梯度裁剪）。</div>
+    </div>
+
+    <div class="quiz" data-answer="B">
+      <div class="q-label">自測 4 / 4</div>
+      <div class="q-text">貝氏分類器（Naive Bayes）依模型特性最適合歸為哪一類？（E005 重做）</div>
+      <div class="opts">
+        <button class="opt" data-key="A">A. 學習特徵與標籤之間的邊界關係</button>
+        <button class="opt" data-key="B">B. 建構整體分布與條件關係進行推斷</button>
+        <button class="opt" data-key="C">C. 探索資料相似性以劃分群組</button>
+        <button class="opt" data-key="D">D. 透過試錯與獎懲優化決策</button>
+      </div>
+      <div class="reveal">✅ <b>正解 B。</b>「貝氏→分布→生成式」。四大家族一次收：A＝鑑別式（邏輯迴歸／SVM）、B＝生成式（Naive Bayes）、C＝分群（K-means）、D＝強化學習（Q-Learning）。這個四選項組合本身就是考試骨幹，整組背起來。</div>
+    </div>
+
+  </div>
+
+  <!-- ============ STAGE 3: 解釋 ============ -->
+  <div class="stage stage-explain">
+
+    <div class="stage-label"><span class="zh">③ 解釋</span>EXPLAIN — 用自己的話講一次</div>
+    <p>蓋住上面內容，把下面每一題講出聲、講完整——卡住的地方，就是還沒真懂的地方。</p>
+
+    <div class="explain-block">
+      <div class="prompt">請你講講看</div>
+      <ul class="clean">
+        <li>用「認貓」講一次鑑別式和生成式的差別。為什麼生成式學完能「畫出一隻新的貓」？</li>
+        <li>四大家族（鑑別／生成／分群／強化）各自的題眼關鍵字是什麼？各配一個代表演算法。</li>
+        <li>CNN 和 RNN 各管什麼資料？RNN 的真實弱點是什麼、後來被誰改良？</li>
+        <li>梯度消失的元凶是誰？為什麼換成 ReLU 就能改善？資料增強為什麼是干擾項？</li>
+        <li>LIME 四個字母分別代表什麼？各殺掉哪種干擾選項？</li>
+        <li>為什麼「XAI 提升模型準確度」這種選項一定錯？XAI 真正的價值是什麼？</li>
+        <li>GAN、VAE、擴散模型各用一句話講原理。GAN 裡有「判別器」為什麼它還是生成式模型？</li>
+      </ul>
+    </div>
+
+    <h3 class="sub-title">收尾記憶鉤子</h3>
+    <div class="mnemonic">深度學習=多層網路自動抽特徵：CNN=影像（卷積抓局部）／RNN=序列（有記憶）
+　RNN 真弱點=長序列梯度消失 → LSTM/GRU/Transformer 改良（E013）
+　梯度消失/爆炸 → 反射 ReLU（元凶=Sigmoid/Tanh；另有 BatchNorm/殘差/裁剪）
+　干擾項：資料增強=防過擬合非梯度；「減少樣本」幾乎必錯（E037）
+
+鑑別式=學邊界 P(y|x)：邏輯迴歸/SVM/決策樹/隨機森林 →「這是哪類」
+生成式=學分布：Naive Bayes/VAE/GAN/擴散/LLM →「還能生新的」
+　判斷四句：分布/貝氏→生成；邊界→鑑別；相似/群組→分群；獎懲/試錯→強化（E005）
+　GAN=生成器vs判別器對抗（整體仍是生成式）；VAE=壓縮+重建；擴散=加噪→學去噪
+
+XAI=打開黑箱建立「信任」（醫療/金融/司法高風險必需）
+　★「XAI+提升準確度/省成本/提效率」=必錯干擾項——XAI 只管解釋
+　LIME 拆全名：Local=單筆局部／Interpretable=解釋／Model-agnostic=不替換原模型
+　兄弟 SHAP=算每個特徵的貢獻度，同屬局部解釋工具（E026）</div>
+
+    <p style="margin-top:20px;">做完這三階段，回 <code>study/error-log.md</code> 把 E005、E006、E013、E026、E037 各標一輪 R1。三篇 W2 視覺化到此互相接上：本篇的生成式家族 → 第三篇的 LLM／RAG；本篇的黑箱與信任 → 科二的治理與風險。</p>
+
+  </div>
+
+  <footer>iPAS AI應用規劃師初級 · W2 視覺化三階段學習 · L114 深度學習／生成式 vs 鑑別式／XAI</footer>
+
+</div>
+
+<script>
+(function () {
+  // ---- Quiz interaction ----
+  document.querySelectorAll('.quiz').forEach(function (quiz) {
+    var answer = quiz.getAttribute('data-answer');
+    var reveal = quiz.querySelector('.reveal');
+    var opts = quiz.querySelectorAll('.opt');
+    opts.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (quiz.classList.contains('answered')) return;
+        quiz.classList.add('answered');
+        opts.forEach(function (o) {
+          o.disabled = true;
+          if (o.getAttribute('data-key') === answer) o.classList.add('correct');
+          else if (o === btn) o.classList.add('wrong');
+        });
+        reveal.classList.add('show');
+      });
+    });
+  });
+
+  // ---- Triage: which family ----
+  var triage = document.getElementById('triage');
+  var rows = triage.querySelectorAll('.triage-row');
+
+  function updateScore() {
+    var score = 0;
+    rows.forEach(function (row) {
+      if (row.getAttribute('data-result') === 'correct') score++;
+    });
+    document.getElementById('triage-score').textContent = score;
+  }
+
+  rows.forEach(function (row) {
+    var correct = row.getAttribute('data-correct');
+    var buttons = row.querySelectorAll('.triage-btn');
+    var why = row.querySelector('.triage-why');
+    buttons.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (row.getAttribute('data-result')) return;
+        var tool = btn.getAttribute('data-tool');
+        var isCorrect = (tool === correct);
+        row.setAttribute('data-result', isCorrect ? 'correct' : 'wrong');
+        buttons.forEach(function (b) {
+          b.disabled = true;
+          if (b === btn) b.classList.add(isCorrect ? 'chosen-correct' : 'chosen-wrong');
+          else if (b.getAttribute('data-tool') === correct) b.classList.add('show-correct');
+        });
+        why.classList.add('show');
+        updateScore();
+      });
+    });
+  });
+
+  document.getElementById('triageReset').addEventListener('click', function () {
+    rows.forEach(function (row) {
+      row.removeAttribute('data-result');
+      row.querySelectorAll('.triage-btn').forEach(function (b) {
+        b.disabled = false;
+        b.classList.remove('chosen-correct', 'chosen-wrong', 'show-correct');
+      });
+      row.querySelector('.triage-why').classList.remove('show');
+    });
+    updateScore();
+  });
+})();
+</script>
