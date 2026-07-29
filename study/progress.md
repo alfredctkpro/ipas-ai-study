@@ -8,14 +8,15 @@
 
 ## 最後更新
 
-- **時間**：2026-07-23（週四）
-- **session 結尾原因**：W1 視覺化第二份頁面完成——L112 混淆矩陣 + Precision/Recall（重盲區 E031）
-- **下次恢復點**：讀 `study/visual/l112-confusion-matrix.html`（讀→懂→解釋，含互動式「親手分類建混淆矩陣」），完成後回 Things 打勾「L112 評估指標① 混淆矩陣 + Precision/Recall」；接著是 W1 任務「L112 評估指標② ROC/AUC + 綜合即測」（7/24）
+- **時間**：2026-07-29（週三）
+- **session 結尾原因**：W2 視覺化第三篇完成——L114 LLM/Transformer/RAG/災難性遺忘（★科二地基，串 E023–E025/E033/E040/E048），含互動「提示工程 vs RAG vs 微調」分診台 + 4 題錯題重做即測；index.html W2 分組改為使用者新定的三篇（①L113 監督/非監督/強化+過擬合+任務辨識 ②L114 DL/生成式vs鑑別式+XAI ③L114 LLM/Transformer/RAG/災難性遺忘）
+- **下次恢復點**：讀 `study/visual/l114-llm-transformer-rag.html`（讀→懂→解釋）；W2 三篇中 ①②尚未產出頁面。**注意落後**：7/23 混淆矩陣頁的懂/解釋、7/24 ROC/AUC、7/27 L111 皆未有完成紀錄，週末補或壓縮合併
 - **新增檔案**：
   - [`oldproblem.md`](oldproblem.md) — 答題老毛病專項（P1–P6，跟知識錯題分開，考前重看）
   - `study/visual/index.html` — 視覺化學習總覽頁（列出 W1–W3 全部主題，已完成/待做狀態）
   - `study/visual/l112-feature-engineering.html` — 敘述統計/前處理/特徵工程四法（E028/E030/E036）
   - `study/visual/l112-confusion-matrix.html` — 混淆矩陣/Precision/Recall（E031），含互動分類器
+  - `study/visual/l114-llm-transformer-rag.html` — LLM/Transformer/RAG/災難性遺忘（W2 第三篇，2026-07-29）
 - **待辦（下次可做）**：後續每個 W1–W3 主題視覺化頁做完，記得同步更新 `study/visual/index.html` 的狀態（pending → done）
 
 ---
