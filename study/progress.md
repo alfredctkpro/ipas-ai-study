@@ -21,6 +21,7 @@
   - `study/visual/l113-learning-types.html` — 監督/非監督/強化+過擬合+任務辨識對照表（W2 第一篇，2026-07-29）
   - `study/visual/l114-dl-generative-xai.html` — DL/生成式vs鑑別式/XAI-LIME（W2 第二篇，2026-07-29）
   - `study/visual/l114-llm-transformer-rag.html` — LLM/Transformer/RAG/災難性遺忘（W2 第三篇，2026-07-29）
+  - `study/visual/l122-prompting-context.html` — L122① Prompt技巧/CoT三形狀/溫度/上下文視窗（W3 第一篇，2026-07-30）
 - **待辦（下次可做）**：後續每個 W1–W3 主題視覺化頁做完，記得同步更新 `study/visual/index.html` 的狀態（pending → done）
 
 ---
